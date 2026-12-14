@@ -7,6 +7,7 @@ import { EnvironmentService } from '../../../integrations/environment/environmen
 import { OutboundAgentFactory } from '../../../integrations/outbound/outbound-agent.factory';
 import {
   OIDC_SCOPES,
+  OIDC_SPACES_SCOPE,
   SSO_DISCOVERY_TTL_MS,
   SSO_HTTP_TIMEOUT_SECONDS,
 } from '../sso.constants';
@@ -36,7 +37,7 @@ type CachedConfiguration = {
 type OidcProvider = Pick<
   AuthProvider,
   'id' | 'oidcIssuer' | 'oidcClientId' | 'oidcClientSecret'
->;
+> & { groupSync?: boolean | null };
 
 /** Thin wrapper around openid-client v6 (discovery cache, PKCE, code exchange). */
 @Injectable()
@@ -61,7 +62,10 @@ export class OidcClientService {
 
     const url = oidc.buildAuthorizationUrl(config, {
       redirect_uri: redirectUri,
-      scope: OIDC_SCOPES,
+      // the identity provider only emits docmost_spaces when the scope is requested
+      scope: provider.groupSync
+        ? `${OIDC_SCOPES} ${OIDC_SPACES_SCOPE}`
+        : OIDC_SCOPES,
       response_type: 'code',
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',

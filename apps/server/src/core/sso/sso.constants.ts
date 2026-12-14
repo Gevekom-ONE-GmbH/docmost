@@ -12,6 +12,8 @@ export const SSO_HTTP_TIMEOUT_SECONDS = 10;
 export const SSO_DEFAULT_REDIRECT = '/home';
 export const SSO_ERROR_PATH = '/sso/error';
 export const OIDC_SCOPES = 'openid email profile';
+/** Requested in addition when the provider syncs space access (claim docmost_spaces, Teil C3). */
+export const OIDC_SPACES_SCOPE = 'docmost_spaces';
 
 export const SsoErrorCode = {
   SESSION_EXPIRED: 'session_expired',

@@ -143,8 +143,10 @@ export class SsoGroupSync {
 
     const spaces = await this.repo.findSpaces(spaceIds, workspaceId, trx);
     if (spaces.length < spaceIds.length) {
-      this.logger.debug(
-        `skipping ${spaceIds.length - spaces.length} unknown or deleted space(s) for user ${user.id}`,
+      const known = new Set(spaces.map((sp) => sp.id));
+      const missing = spaceIds.filter((id) => !known.has(id));
+      this.logger.warn(
+        `skipping ${missing.length} unknown or deleted space(s) for user ${user.id}: ${missing.slice(0, 20).join(', ')}`,
       );
     }
 

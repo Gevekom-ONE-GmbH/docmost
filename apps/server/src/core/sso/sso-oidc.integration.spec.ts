@@ -185,7 +185,10 @@ class MockIssuer {
         redirectUri,
         codeChallenge: p.get('code_challenge'),
         nonce: p.get('nonce'),
-        claims: { ...this.nextClaims },
+        // like the gevekom identity provider: docmost_spaces only when the scope was requested
+        claims: (p.get('scope') ?? '').split(' ').includes('docmost_spaces')
+          ? { ...this.nextClaims }
+          : (({ docmost_spaces: _omit, ...rest }) => rest)(this.nextClaims as Record<string, unknown>),
       });
       const target = new URL(redirectUri);
       target.searchParams.set('code', code);
@@ -908,6 +911,14 @@ describe('OIDC login against a mock issuer (integration)', () => {
   describe('group sync (docmost_spaces claim)', () => {
     beforeEach(() => {
       provider.groupSync = true;
+    });
+
+    it('requests the docmost_spaces scope only when group sync is on', async () => {
+      idp.nextClaims = { sub: 'T1_7100', email: 'scope@gevekom.de', docmost_spaces: [SPACE_A] };
+      const { login } = await browserLogin();
+      expect(new URL(login.headers.location as string).searchParams.get('scope')).toBe(
+        'openid email profile docmost_spaces',
+      );
     });
 
     it('signs up with spaces: user lands in the managed reader groups', async () => {
