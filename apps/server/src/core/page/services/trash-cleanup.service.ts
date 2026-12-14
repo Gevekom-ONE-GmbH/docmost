@@ -5,14 +5,13 @@ import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QueueJob, QueueName } from '../../../integrations/queue/constants';
+import { DEFAULT_TRASH_RETENTION_DAYS } from '../../../common/helpers/constants';
 import { PageAuditService } from './page-audit.service';
 import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../../common/events/audit-events';
-
-const DEFAULT_RETENTION_DAYS = 30;
 
 @Injectable()
 export class TrashCleanupService {
@@ -40,7 +39,7 @@ export class TrashCleanupService {
 
       for (const workspace of workspaces) {
         const retentionDays =
-          workspace.trashRetentionDays ?? DEFAULT_RETENTION_DAYS;
+          workspace.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS;
 
         const retentionDate = new Date();
         retentionDate.setDate(retentionDate.getDate() - retentionDays);
@@ -50,6 +49,15 @@ export class TrashCleanupService {
           .select(['id'])
           .where('workspaceId', '=', workspace.id)
           .where('deletedAt', '<', retentionDate)
+          .where((eb) =>
+            eb.exists(
+              eb
+                .selectFrom('spaces')
+                .select('spaces.id')
+                .whereRef('spaces.id', '=', 'pages.spaceId')
+                .where('spaces.deletedAt', 'is', null),
+            ),
+          )
           .execute();
 
         for (const page of oldDeletedPages) {

@@ -4,7 +4,7 @@ Dieser Fork von [Docmost](https://github.com/docmost/docmost) enthält Gevekom-e
 Anpassungen. Dieses Dokument listet **alle** Änderungen gegenüber dem Upstream auf,
 damit sie bei einem künftigen Docmost-Update wieder eingespielt werden können.
 
-**Aktueller Stand:** Upstream **v0.97.0** (v0.90.1 → v0.96.0 im Oktober 2026 per Neuauftrag, v0.96.0 → v0.97.0 am 29.10.2026 per Merge).
+**Aktueller Stand:** Upstream **v0.98.1** (v0.90.1 → v0.96.0 im Oktober 2026 per Neuauftrag, v0.96.0 → v0.97.0 am 29.10.2026 per Merge, v0.97.0 → v0.98.1 am 14.12.2026 per Merge).
 
 ## Update-Vorgehen (bewährt)
 
@@ -28,7 +28,7 @@ groß geblieben ist (`git diff vALT main -- f` vs. `git diff vX.Y.Z -- f`). Zus�
 neue Upstream-Stellen, die `getAppUrl()`/`getWorkspaceUrl()` nutzen (Multi-Host B9), und
 neue Lizenz-Gates.
 
-**Stolpersteine (Upgrades auf v0.96.0 / v0.97.0):**
+**Stolpersteine (Upgrades auf v0.96.0 / v0.97.0 / v0.98.1):**
 - Das lokale Tag `v0.90.1` ist **unser eigenes** Release-Tag (zeigt auf Fork-Code), nicht
   das Upstream-Tag. Upstream-Drift immer gegen den echten Upstream-Commit diffen
   (`git ls-remote upstream 'v*'`), sonst erscheinen eigene Änderungen als Upstream-Löschungen.
@@ -38,9 +38,29 @@ neue Lizenz-Gates.
   `corepack pnpm` — `nx` ruft aber selbst `pnpm` auf und scheitert dann still (veraltetes
   `dist/`); Abhilfe: `corepack enable --install-directory <dir> pnpm` und `<dir>` in den PATH.
   Bei veraltetem `editor-ext`-Build `packages/editor-ext/dist` löschen (stale `tsbuildinfo`).
-- Vorbestehende Upstream-Spec-Fehler (Stand v0.97.0, nicht von uns): ~15 Boilerplate-Specs
+- Vorbestehende Upstream-Spec-Fehler (Stand v0.98.1, nicht von uns): 12 Boilerplate-Specs
   („should be defined" ohne DI-Setup) und `workspace.service.spec.ts` (falsche
-  Konstruktor-Arity). Alle übrigen Server-Specs müssen grün sein.
+  Konstruktor-Arity). Alle übrigen Server-Specs müssen grün sein. Ausnahme lokal:
+  `multipart.utils.spec.ts` (2 Tests) scheitert unter Node 24 — Upstream baut seit v0.98 mit
+  **Node 26** (`Dockerfile`), dort erwartet. Gelegentlich stirbt ein Jest-Worker mit
+  `SIGSEGV` („Test suite failed to run") — Flake, Suite einzeln wiederholen.
+  Die Client-Tests (`vitest`) starten unter Node 24 gar nicht (`bad option: --no-webstorage`)
+  und hängen dann — sie brauchen Node ≥ 25 (lokal per nvm installieren).
+- Seit v0.98 liefert Upstream viele **Specs, die Services positionell konstruieren**
+  (`new PageController(...)`, `new TrashCleanupService(...)`, `new SpaceService(...)`,
+  `new ExportService(...)`). Wo wir Konstruktor-Parameter ergänzt oder Repo-Methoden
+  nutzen, müssen diese Specs mitgezogen werden (siehe „Spec-Touch-Points" unten) — sonst
+  `TS2554` bzw. `... is not a function`.
+- **pnpm 12** (`packageManager: pnpm@12.21.0`): ohne globales pnpm
+  `corepack enable --install-directory <dir> pnpm`, `<dir>` in den PATH. Der Lockfile
+  blieb beim Merge konfliktfrei (= Upstream), `pnpm install --frozen-lockfile` reicht.
+- `de-DE/translation.json` konfligiert bei jedem Upgrade (wir ergänzen Schlüssel am Ende).
+  Auflösung per JSON-Merge: Upstream-Datei als Basis, alle von uns gegenüber dem alten Tag
+  geänderten/ergänzten Schlüssel darüberlegen (unsere Formulierung gewinnt), Upstream-
+  Löschungen übernehmen.
+- **Upstream übernimmt Features, die wir nachgebaut haben** (v0.97.0: A4, v0.98.1: B7
+  Resolve Comments). Bei Konflikten in Feature-Dateien immer erst prüfen, ob Upstream die
+  Funktion jetzt selbst im Kern hat — dann Upstream nehmen und nur Härtungen behalten.
 - **Migrations-Reihenfolge:** Upstream liefert u. U. Migrationen mit **älterem**
   Zeitstempel als unsere bereits produktiv gelaufenen (z. B. `20260529-bases` /
   `20260620-personal-spaces` vs. unser `20260701-webhooks`). Deshalb ist in beiden
@@ -64,8 +84,8 @@ neue Lizenz-Gates.
 | A3 | **`authToken` automatisch aus Browser-URL entfernen** (für HAProxy-SSO-Deeplinks, nur Gevekom-Workspace relevant) | `apps/client/src/App.tsx` (`useEffect` in der lazy-geladenen `App`, entfernt `?authToken=` aus search/hash, Hash bleibt erhalten) |
 | A4 | ~~**Deep-Link-Erhalt bei Login-Redirect** (search + hash)~~ — seit v0.97.0 nativ in Upstream, kein Touch-Point mehr | ~~`apps/client/src/lib/api-client.ts`~~ |
 | A5 | **Dockerfile Build-Heap** `NODE_OPTIONS=--max-old-space-size=8192` in der builder-Stage | `Dockerfile` |
-| A6 | **docker-compose**: eigenes Image `docmost-gevekom:0.97.0`, Postgres auf `17-alpine` gepinnt; DB-Volume auf `/var/lib/postgresql/data` (Upstreams `/var/lib/postgresql` ist das PG-18-Layout und landete bei PG 17 in einem anonymen Volume) | `docker-compose.yml` |
-| A7 | **Export nur für Bearbeiter** — Viewer dürfen Seiten/Spaces nicht exportieren. `POST /pages/export` (inkl. `nozip`) prüft `validateCanEdit` statt `validateCanView` (berücksichtigt auch Seitenberechtigungen); `filterEditablePagesForExport()` entfernt nur lesbare Unterseiten samt Teilbaum. Space-Export war bereits auf Space-Admins beschränkt. UI: „Export" im Seitenmenü nur ohne `readOnly`, „Export page" im Baum nur bei Bearbeitungsrecht, „Export space" in der Sidebar nur für Space-Admins (`canExportSpace`). **Service-Accounts** für den JSON-Export brauchen Bearbeitungsrechte. MCP `get_page` bleibt für Viewer bewusst erlaubt (Entscheidung 19.10.2026). | `integrations/export/export.controller.ts`, `export.service.ts`; Client: `page-header-menu.tsx`, `space-tree-node-menu.tsx`, `space-sidebar.tsx` |
+| A6 | **docker-compose**: eigenes Image `docmost-gevekom:0.98.1`, Postgres auf `17-alpine` gepinnt; DB-Volume auf `/var/lib/postgresql/data` (Upstreams `/var/lib/postgresql` ist das PG-18-Layout und landete bei PG 17 in einem anonymen Volume) | `docker-compose.yml` |
+| A7 | **Export nur für Bearbeiter** — Viewer dürfen Seiten/Spaces nicht exportieren. `POST /pages/export` (inkl. `nozip`) prüft `validateCanEdit` statt `validateCanView` (berücksichtigt auch Seitenberechtigungen); `filterEditablePagesForExport()` entfernt nur lesbare Unterseiten samt Teilbaum. Space-Export war bereits auf Space-Admins beschränkt. UI: „Export" im Seitenmenü nur ohne `readOnly`, „Export page" im Baum nur bei Bearbeitungsrecht, „Export space" in der Sidebar nur für Space-Admins (`canExportSpace`). Seit v0.98.1 zusätzlich Upstreams **Export-Sperre** (`validateCanExport`, Workspace-/Space-Setting `export.disabled`): Server prüft `validateCanEdit` **und** `validateCanExport`; im Client umschließt unser Rechte-Check Upstreams `Tooltip`/`exportDisabled`-Menüeintrag. Das Setzen der Sperre (`disableExport`, `Feature.EXPORT_CONTROLS`) bleibt lizenz-gegated (nicht nachgebaut). Der `nozip`-JSON-Baum (A1) nutzt seit v0.98.1 dieselbe Content-Pipeline wie der Einzelseiten-Export (`turnPageMentionsToLinks` mit `userId`/Rechten + `applyCurrentUserNames`), da `exportPage()` Mentions nicht mehr selbst umwandelt. **Service-Accounts** für den JSON-Export brauchen Bearbeitungsrechte. MCP `get_page` bleibt für Viewer bewusst erlaubt (Entscheidung 19.10.2026). | `integrations/export/export.controller.ts`, `export.service.ts`; Client: `page-header-menu.tsx`, `space-tree-node-menu.tsx`, `space-sidebar.tsx` |
 
 > Hinweis A4: Seit v0.97.0 erhält Upstreams `redirectToLogin` selbst `search + hash`
 > (für Kommentar-Deep-Links) — unser Touch-Point in `api-client.ts` entfällt, die Datei
@@ -102,6 +122,13 @@ in Kern-Dateien (die beim Upgrade überschrieben werden und neu aufgetragen werd
 - `App.tsx`: Importe `UserApiKeys`/`WorkspaceApiKeys` zeigen auf `@/pages/settings/...` statt `@/ee/api-key/...`
 - `components/settings/settings-sidebar.tsx`: `feature: Feature.API_KEYS` bei den Einträgen „API keys" und „API management" entfernt
 - `components/settings/settings-queries.tsx`: Prefetch nutzt unseren API-Key-Service statt `@/ee/api-key`
+
+**Scopes (seit v0.98.1, wichtig!):** Upstreams `JwtAuthGuard` erzwingt API-Key-Scopes über
+`user.apiKey.scopes` — Keys ohne `write` dürfen nur `@ApiKeyScope('read')`-Routen, Keys ohne
+`scopes` im Auth-Ergebnis **gar nichts** (403). Unser `ApiKeyService.validateApiKey()` liefert
+deshalb `apiKey: { id, scopes }` aus der neuen Spalte `api_keys.scopes` (Upstream-Migration
+`20261111T205255-api-key-scopes`, Default `["read","write"]`; `api-key.repo.ts` selektiert sie).
+Eine UI zum Anlegen reiner Lese-Keys haben wir (noch) nicht — alle Keys sind read+write.
 
 **Modell:** API-Key = langlebiger `api_key`-JWT (läuft zu `expiresAt` ab, sonst nach 3650 Tagen); Ablauf/Widerruf werden DB-seitig (Tabelle `api_keys`, Soft-Delete) in `JwtStrategy` erzwungen.
 Seit v0.96.0: Key-Verwaltung nur per Browser-Session (`@RequireSessionAuth`, mit API-Key → 403); `settings.api.restrictToAdmins` wird durchgesetzt (Setter bleibt lizenz-gegated); Audit-Events `api_key.created/updated/deleted`, Requests per Key haben `actorType = api_key`.
@@ -144,13 +171,13 @@ Nachgebaut: echter Persistenz-Service + List-API + UI.
 **Client — Touch-Points:**
 - `App.tsx`: lazy-Import `AuditLogs` zeigt auf `@/pages/settings/...` statt `@/ee/audit/...`; Upstream-Routen `audit/siem` und `siem` leiten auf `/settings/audit` um (SIEM ist EE)
 - `components/settings/settings-queries.tsx`: `prefetchAuditLogs` nutzt unseren Service (Infinite-Query, Key `["audit-logs", {}]`)
-- `components/settings/settings-sidebar.tsx`: `feature: Feature.AUDIT_LOGS` entfernt; Label wieder „Audit log" (Upstream: „Audit logs & SIEM"), Prefetch-`case` angepasst
+- `components/settings/settings-sidebar.tsx`: `feature: Feature.AUDIT_LOGS` entfernt; Label wieder „Audit log" (Upstream: „Audit logs & SIEM"), Prefetch-`case` angepasst (seit v0.98.1 steht der Eintrag hinter „Integrations", `env: "selfhosted"` hat Upstream entfernt)
 
 Seit v0.96.0 wird zusätzlich `audit.user_agent` gespeichert (Spalte aus Upstream-Migration `siem-destinations`), in der CSV-Spalte „User Agent" exportiert und als Tooltip an der IP angezeigt. Upstreams `EXCLUDED_AUDIT_EVENTS` wird von unserem Service **nicht** angewandt — wir protokollieren bewusst auch `page.created`, `comment.*` usw.
 
 **Route:** `POST /audit` (nur Workspace-Owner/Admin). `AuditLogService` liest workspace/actor/ip aus dem CLS-`AuditContext`.
 
-**Erweiterungen (Seiten-Nachvollziehbarkeit):** Neue Events `page.moved` (Parent-Wechsel), `page.purged` (Auto-Loeschung durch `TrashCleanupService`, Actor=System, mit Grund/Retention), `page.updated` (Titelaenderung). Reiche Metadaten via `PageAuditService` (`page/services/page-audit.service.ts`): Titel, slugId, spaceId+spaceName, parentPageId, Breadcrumb-Pfad und bei Trash/Delete/Purge die Kaskaden-Descendants (Snapshot VOR dem Loeschen). Space-Delete loggt `pageCount`. Audit-Liste/Export akzeptieren Filter `event`/`resourceType`/`resourceId` (`audit/dto/audit-query.dto.ts`); die UI hat Resource-Typ-Filter, pro-Zeile "alle Ereignisse zu dieser Ressource" (klickbar) und eine Details-Spalte.
+**Erweiterungen (Seiten-Nachvollziehbarkeit):** Neue Events `page.moved` (Parent-Wechsel), `page.purged` (Auto-Loeschung durch `TrashCleanupService`, Actor=System, mit Grund/Retention), `page.updated` (Titelaenderung). Reiche Metadaten via `PageAuditService` (`page/services/page-audit.service.ts`): Titel, slugId, spaceId+spaceName, parentPageId, Breadcrumb-Pfad und bei Trash/Delete/Purge die Kaskaden-Descendants (Snapshot VOR dem Loeschen). Space-Delete loggt `pageCount` — seit v0.98.1 (Space-Papierkorb) sowohl bei `space.trashed` (`trashSpace`) als auch bei `space.deleted` (`permanentlyDeleteSpace`, auch beim System-Purge neben `reason`). Audit-Liste/Export akzeptieren Filter `event`/`resourceType`/`resourceId` (`audit/dto/audit-query.dto.ts`); die UI hat Resource-Typ-Filter, pro-Zeile "alle Ereignisse zu dieser Ressource" (klickbar) und eine Details-Spalte.
 
 ### B4) Space Settings → Security
 
@@ -161,8 +188,8 @@ Space-Admin gebunden (kein Feature-Flag). Nachgebaut wurden nur die zwei Toggles
 (waren im EE ausgegraut) **und** die Entfernung eines Lizenz-Gates im Kern-Backend.
 
 **Server — Touch-Point (wichtig!):**
-- `core/space/services/space.service.ts` → `updateSpace()`: der Lizenz-Check-Block für
-  `disablePublicSharing` / `allowViewerComments` (`licenseCheckService.hasFeature(... SECURITY_SETTINGS / VIEWER_COMMENTS ...)` → `ForbiddenException('This feature requires a valid license')`) wurde **entfernt**. Ohne diese Entfernung liefert `/spaces/update` für diese Felder 403.
+- `core/space/services/space.service.ts` → `updateSpace()`: die Lizenz-Checks für
+  `disablePublicSharing` / `allowViewerComments` (`licenseCheckService.hasFeature(... SECURITY_SETTINGS / VIEWER_COMMENTS ...)` → `ForbiddenException('This feature requires a valid license')`) wurden **entfernt**. Ohne diese Entfernung liefert `/spaces/update` für diese Felder 403. Der seit v0.98.1 im selben Block sitzende Check für `disableExport` (`Feature.EXPORT_CONTROLS`) bleibt bestehen (Export-Sperre nicht nachgebaut).
 
 **Client — neue Dateien:**
 - `apps/client/src/features/space/components/security/space-public-sharing-toggle.tsx`
@@ -172,6 +199,7 @@ Space-Admin gebunden (kein Feature-Flag). Nachgebaut wurden nur die zwei Toggles
 **Client — Touch-Point:**
 - `features/space/components/space-security-settings.tsx`: Importe zeigen auf die neuen
   Toggles unter `@/features/space/components/security/` statt `@/ee/security/components/`
+  (Upstreams `SpaceExportToggle` seit v0.98.1 bleibt der EE-Import — lizenz-gegated)
 
 ### B5) Page-Verifications (voller Approval-Workflow)
 
@@ -201,10 +229,24 @@ abgeleitet (Schwelle 14 Tage); Ablauf-**Benachrichtigungen** per Cron sind nicht
 
 **Client — Touch-Points:**
 - `features/page/components/header/page-header-menu.tsx`: nur der Import-Pfad `@/ee/page-verification` → `@/features/page-verification` (unser `index.ts` exportiert `PageVerificationModal`, `PageVerificationBadge`, `PageVerificationMenuItem` unter denselben Namen wie EE)
-- `features/editor/full-editor.tsx`: der **Shield-Badge an der Byline** — Import `PageVerificationBadge` zeigt auf `@/features/page-verification/components/page-verification-badge` statt `@/ee/page-verification` (die EE-Badge war lizenz-gegated → „Available with a paid license")
+- `features/editor/full-editor.tsx`: der **Shield-Badge an der Byline** — Import `PageVerificationBadge` zeigt auf `@/features/page-verification` statt `@/ee/page-verification` (die EE-Badge war lizenz-gegated → „Available with a paid license"). Die seit v0.98.1 im selben Import stehenden Upstream-Hooks `usePageEditMode`/`usePageEditLockSync` bleiben aus `@/ee/page-verification` (wie in `page-editor.tsx`, `title-editor.tsx`, `page-state-pref.tsx`, `page.tsx`, `page-loading.tsx`): ohne Entitlement `PAGE_VERIFICATION` sind sie reine Durchreicher (kein Edit-Lock).
 - `App.tsx`: lazy-Import `VerifiedPages` zeigt auf `@/pages/settings/...` statt `@/ee/page-verification/...`
 - `components/settings/settings-queries.tsx`: `prefetchVerifiedPages` nutzt unser `getVerifications` (Key `["page-verifications", undefined]`)
 - `components/settings/settings-sidebar.tsx`: `feature: Feature.PAGE_VERIFICATION` beim Eintrag „Verified pages" entfernt
+
+**Zusammenspiel mit dem Kern (seit v0.98.1):** Upstream hat Teile der Verifizierung in den
+Kern geholt — Migration `20261109T163042-page-verification-updates` (`invalidated_at`,
+`invalidated_by_id`, `verified_history_id`, `rejected_history_id`) und
+`core/page/verification/PageVerificationInvalidationService`, den die Collab-Persistenz bei
+**jeder inhaltlichen Bearbeitung** aufruft (nicht lizenz-gegated): `expiring`-Verifizierungen
+bekommen `invalidated_at`, QMS-Seiten `in_approval`/`approved` fallen auf `draft` zurück.
+Unser Service wertet `invalidatedAt` als `expired` (`deriveStatus`) und setzt es bei `verify()`
+zurück. **Abweichung:** Upstreams QMS-Endstatus heißt `approved`, unserer `verified` — Kern-
+Funktionen, die `approved` erwarten (Invalidierung freigegebener QMS-Seiten, Suchfilter
+„Verified only", Edit-Lock), greifen bei unseren QMS-Seiten nicht. Die Such-Integration
+(`search.controller.ts`: `verifiedOnly` + `verificationStatus` in Treffern;
+`search-spotlight-filters.tsx`) ist weiterhin per `Feature.PAGE_VERIFICATION` gegated —
+bewusst nicht freigeschaltet, solange die Status-Namen abweichen.
 
 **Wo die Flows anpassbar sind:**
 - **Statusfluss / Ablauf-Logik (Server):** `apps/server/src/core/page/page-verification/page-verification.service.ts` — Status-Übergänge, `computeExpiresAt()` (Period/Fixed/Indefinite) und `EXPIRING_THRESHOLD_DAYS` (Vorwarn-Fenster, aktuell 14 Tage).
@@ -248,25 +290,19 @@ Webhooks nur an öffentliche Endpunkte). Routen:
 - `App.tsx`: Route `/settings/webhooks`
 - `components/settings/settings-sidebar.tsx`: Eintrag „Webhooks" (Workspace, role admin)
 
-### B7) Resolve Comments (EE-Feature)
+### B7) Resolve Comments — ~~EE-Nachbau~~, seit v0.98.1 nativ im Kern
 
-Die `comments`-Tabelle (`resolved_at`, `resolved_by_id`), der Client-Service
-`resolveComment` und das Resolve-Menü existieren bereits im Kern — Letzteres war
-per `useHasFeature(Feature.COMMENT_RESOLUTION)` deaktiviert, die Mutation lag im EE,
-und die **Backend-Route `/comments/resolve` fehlte**.
+Upstream v0.98.1 liefert Resolve Comments komplett im Kern (Route `POST /comments/resolve`,
+`CommentService.resolve()` inkl. Benachrichtigung, Yjs-Mark für Viewer und Audit
+`comment.resolved`/`comment.reopened`; Client `features/comment/components/resolve-comment.tsx`
+und `useResolveCommentMutation` ohne Feature-Gate, `ee/comment` gelöscht). Unser Nachbau
+(`resolveComment()`, `ResolveCommentDto` in `update-comment.dto.ts`, Client-Mutation,
+`canResolve = true`) ist **entfallen**, die Dateien entsprechen Upstream.
 
-**Server — Touch-Points:**
-- `core/comment/dto/update-comment.dto.ts`: `ResolveCommentDto`
-- `core/comment/comment.service.ts`: `resolveComment()` (setzt/leert `resolvedAt`/`resolvedById`,
-  emittiert WS-Event, Audit `comment.resolved`/`comment.reopened`); `AUDIT_SERVICE` injiziert
-- `core/comment/comment.controller.ts`: `POST /comments/resolve` (nur Parent-Kommentare, `validateCanComment`)
-
-**Client — Touch-Points:**
-- `features/comment/queries/comment-query.ts`: eigene `useResolveCommentMutation` (optimistisch), statt EE
-- `features/comment/components/comment-list-item.tsx`: Import auf die Kern-Mutation umgebogen, `canResolve = true` (war auf main noch per `COMMENT_RESOLUTION` gegated) und eigener Inline-`ActionIcon` statt des EE-`ResolveComment`-Buttons
-
-Server seit v0.96.0: `/comments/resolve` mit `@OAuthScope('write')` und derselben workspace/`deletedAt`-Seitenprüfung wie die übrigen Kommentar-Routen.
-- `features/comment/components/comment-menu.tsx`: `canResolve = true` (Feature-Gate entfernt)
+**Server — verbleibender Touch-Point (Härtung):**
+- `core/comment/comment.controller.ts` → `resolve()`: `@OAuthScope('write')` und dieselbe
+  workspace/`deletedAt`-Seitenprüfung wie die übrigen Kommentar-Routen (Upstream prüft nur
+  `!page`).
 
 ### B8) MCP-Server (Docmost als MCP-Anbieter)
 
@@ -371,6 +407,18 @@ mit den Rechten des Benutzers gelesen. Fremde Site oder 404 → keine Karte. Kar
 6. In Docmost: Einstellungen → Integrationen → Jira installieren (Admin); danach verbindet
    jeder Benutzer sein Atlassian-Konto selbst.
 
+### Spec-Touch-Points (seit v0.98.1)
+
+Upstream-Specs, die wegen unserer Änderungen angepasst sind (beim Upgrade mitziehen):
+- `core/page/page.controller.update.spec.ts`, `page.controller.sidebar.spec.ts`: zusätzliches
+  Konstruktor-Argument (`PageAuditService`, B3); im Update-Spec braucht der Audit-Mock `log`
+  (Titeländerungen werden als `page.updated` geloggt).
+- `core/page/services/trash-cleanup.service.spec.ts`: `PageAuditService` + Audit-Mock (B3).
+- `core/space/services/space-trash.spec.ts`: DB-Mock für die `pageCount`-Abfrage, erwartete
+  Purge-Metadaten `{ pageCount, reason }` (B3).
+- `integrations/export/export.service.spec.ts`: Mock für
+  `filterAccessiblePageIdsWithPermissions` (A7).
+
 ## Hinweise zur Backend-API (native Docmost-Features)
 
 Kein Fork-Code, aber für die Backend-Integration relevant:
@@ -412,4 +460,7 @@ wird aus dem Tag abgeleitet (`v0.96.0-1` → `0.96.0-1`). Nutzt den eingebauten
 
 - **Postgres-Major-Wechsel** (z. B. 16→18) ist kein In-Place-Upgrade — vorher Backup/Dump.
 - **MFA-Erzwingung** workspace-weit würde Service-Account-Logins (Bearer-Token-Flow) brechen.
+- **Einladungen laufen seit v0.98.1 ab** (Migration `workspace-invitation-expiry`: Bestands-
+  Einladungen bekommen `created_at + 7 Tage`, ältere sind nach dem Update sofort abgelaufen;
+  „Erneut senden"/Link kopieren erneuert sie).
 - `/auth`-Endpunkte haben einen **Rate-Limiter** (Throttler).

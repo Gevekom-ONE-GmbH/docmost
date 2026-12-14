@@ -1,6 +1,6 @@
 services:
   docmost:
-    image: docmost-gevekom:0.97.0
+    image: docmost-gevekom:0.98.1
     depends_on:
       - db
       - redis

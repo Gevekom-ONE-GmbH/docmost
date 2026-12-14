@@ -38,7 +38,7 @@ import { useDeletePageModal } from "@/features/page/hooks/use-delete-page-modal.
 import { PageWidthToggle } from "@/features/user/components/page-width-pref.tsx";
 import { Trans, useTranslation } from "react-i18next";
 import ExportModal from "@/components/common/export-modal";
-import { htmlToMarkdown } from "@docmost/editor-ext";
+import { getPageHTML, htmlToMarkdown } from "@docmost/editor-ext";
 import {
   pageEditorAtom,
   yjsConnectionStatusAtom,
@@ -65,6 +65,8 @@ import {
   useWatchPageMutation,
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
+import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
+import { usePrintBlockReason } from "@/ee/security/hooks/use-disable-print.ts";
 
 interface PageHeaderMenuProps {
   readOnly?: boolean;
@@ -115,7 +117,9 @@ export default function PageHeaderMenu({ readOnly }: PageHeaderMenuProps) {
     <>
       <ConnectionWarning />
 
-      {!readOnly && !page?.isBase && <PageEditModeToggle size="xs" />}
+      {!readOnly && !page?.isBase && (
+        <PageEditModeToggle pageId={page?.id} />
+      )}
 
       <Tooltip label={t("Comments")} openDelay={250} withArrow>
         <ActionIcon
@@ -157,6 +161,11 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
   const { data: page, isLoading } = usePageQuery({
     pageId: extractPageSlugId(pageSlug),
   });
+  const { exportDisabled, exportDisabledLabel } = useExportDisabled(
+    page?.space?.slug,
+  );
+  // also set by bases and synced blocks embedded from other spaces
+  const printBlockReason = usePrintBlockReason();
   const { openDeleteModal } = useDeletePageModal();
   const { handleDelete } = useTreeMutation(page?.spaceId ?? "");
   const [exportOpened, { open: openExportModal, close: closeExportModal }] =
@@ -200,8 +209,8 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
   };
 
   const handleCopyAsMarkdown = () => {
-    if (!pageEditor) return;
-    const html = pageEditor.getHTML();
+    if (!pageEditor || pageEditor.isDestroyed) return;
+    const html = getPageHTML(pageEditor);
     const markdown = htmlToMarkdown(html);
     const title = page?.title ? `# ${page.title}\n\n` : "";
     clipboard.copy(`${title}${markdown}`);
@@ -273,12 +282,21 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           </Menu.Item>
 
           {!page?.isBase && (
-            <Menu.Item
-              leftSection={<IconMarkdown size={16} />}
-              onClick={handleCopyAsMarkdown}
+            <Tooltip
+              label={exportDisabledLabel}
+              disabled={!exportDisabled}
+              position="left"
+              withArrow
             >
-              {t("Copy as Markdown")}
-            </Menu.Item>
+              <Menu.Item
+                leftSection={<IconMarkdown size={16} />}
+                onClick={exportDisabled ? undefined : handleCopyAsMarkdown}
+                data-disabled={exportDisabled || undefined}
+                aria-disabled={exportDisabled || undefined}
+              >
+                {t("Copy as Markdown")}
+              </Menu.Item>
+            </Tooltip>
           )}
 
           <Menu.Item
@@ -374,20 +392,38 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
 
           {/* Gevekom: export is restricted to users who can edit the page */}
           {!readOnly && (
-            <Menu.Item
-              leftSection={<IconFileExport size={16} />}
-              onClick={openExportModal}
+            <Tooltip
+              label={exportDisabledLabel}
+              disabled={!exportDisabled}
+              position="left"
+              withArrow
             >
-              {t("Export")}
-            </Menu.Item>
+              <Menu.Item
+                leftSection={<IconFileExport size={16} />}
+                onClick={exportDisabled ? undefined : openExportModal}
+                data-disabled={exportDisabled || undefined}
+                aria-disabled={exportDisabled || undefined}
+              >
+                {t("Export")}
+              </Menu.Item>
+            </Tooltip>
           )}
 
-          <Menu.Item
-            leftSection={<IconPrinter size={16} />}
-            onClick={handlePrint}
+          <Tooltip
+            label={printBlockReason}
+            disabled={!printBlockReason}
+            position="left"
+            withArrow
           >
-            {t("Print PDF")}
-          </Menu.Item>
+            <Menu.Item
+              leftSection={<IconPrinter size={16} />}
+              onClick={printBlockReason ? undefined : handlePrint}
+              data-disabled={printBlockReason ? true : undefined}
+              aria-disabled={printBlockReason ? true : undefined}
+            >
+              {t("Print PDF")}
+            </Menu.Item>
+          </Tooltip>
 
           {!readOnly && (
             <>
@@ -407,10 +443,14 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           <>
             <Group px="sm" wrap="nowrap" style={{ cursor: "pointer" }}>
               <Tooltip
-                label={t("Edited by {{name}} {{time}}", {
-                  name: page.lastUpdatedBy.name,
-                  time: pageUpdatedAt,
-                })}
+                label={
+                  page.lastUpdatedBy
+                    ? t("Edited by {{name}} {{time}}", {
+                        name: page.lastUpdatedBy.name,
+                        time: pageUpdatedAt,
+                      })
+                    : t("Updated {{date}}", { date: pageUpdatedAt })
+                }
                 position="left-start"
               >
                 <div style={{ width: 210 }}>

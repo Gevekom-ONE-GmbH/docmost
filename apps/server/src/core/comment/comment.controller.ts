@@ -11,7 +11,8 @@ import {
 } from '@nestjs/common';
 import { CommentService } from './comment.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { ResolveCommentDto, UpdateCommentDto } from './dto/update-comment.dto';
+import { UpdateCommentDto } from './dto/update-comment.dto';
+import { ResolveCommentDto } from './dto/resolve-comment.dto';
 import { PageIdDto, CommentIdDto } from './dto/comments.input';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
@@ -33,6 +34,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { WsService } from '../../ws/ws.service';
+import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('comments')
@@ -104,6 +106,7 @@ export class CommentController {
     return this.commentService.findByPageId(page.id, pagination);
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('info')
   async findOne(
@@ -164,21 +167,18 @@ export class CommentController {
   @Post('resolve')
   @OAuthScope('write')
   async resolve(
-    @Body() dto: ResolveCommentDto,
+    @Body() resolveCommentDto: ResolveCommentDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const comment = await this.commentRepo.findById(dto.commentId, {
-      includeCreator: true,
-      includeResolvedBy: true,
-    });
+    const comment = await this.commentRepo.findById(
+      resolveCommentDto.commentId,
+    );
     if (!comment) {
       throw new NotFoundException('Comment not found');
     }
-    if (comment.parentCommentId) {
-      throw new ForbiddenException('Only parent comments can be resolved');
-    }
 
+    // Gevekom: same workspace/trash check as the other comment routes
     const page = await this.pageRepo.findById(comment.pageId);
     if (!page || page.workspaceId !== workspace.id || page.deletedAt) {
       throw new NotFoundException('Page not found');
@@ -186,7 +186,34 @@ export class CommentController {
 
     await this.pageAccessService.validateCanComment(page, user, workspace.id);
 
-    return this.commentService.resolveComment(comment, dto.resolved, user);
+    let canEdit = true;
+    try {
+      await this.pageAccessService.validateCanEdit(page, user);
+    } catch {
+      canEdit = false;
+    }
+
+    const resolvedComment = await this.commentService.resolve(
+      comment,
+      resolveCommentDto.resolved,
+      user,
+      // Viewers cannot modify the Ydoc directly; the server must apply the mark for them
+      { updateYjsMark: !canEdit },
+    );
+
+    this.auditService.log({
+      event: resolveCommentDto.resolved
+        ? AuditEvent.COMMENT_RESOLVED
+        : AuditEvent.COMMENT_REOPENED,
+      resourceType: AuditResource.COMMENT,
+      resourceId: comment.id,
+      spaceId: comment.spaceId,
+      metadata: {
+        pageId: comment.pageId,
+      },
+    });
+
+    return resolvedComment;
   }
 
   @HttpCode(HttpStatus.OK)

@@ -160,7 +160,22 @@ export function useDeleteCommentMutation(pageId?: string) {
   });
 }
 
-// Clean-room (non-EE) comment resolution.
+function updateCommentInCache(
+  cache: InfiniteData<IPagination<IComment>>,
+  commentId: string,
+  updater: (comment: IComment) => IComment,
+): InfiniteData<IPagination<IComment>> {
+  return {
+    ...cache,
+    pages: cache.pages.map((page) => ({
+      ...page,
+      items: page.items.map((comment) =>
+        comment.id === commentId ? updater(comment) : comment,
+      ),
+    })),
+  };
+}
+
 export function useResolveCommentMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -170,43 +185,55 @@ export function useResolveCommentMutation() {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: RQ_KEY(variables.pageId) });
       const previousCache = queryClient.getQueryData(RQ_KEY(variables.pageId));
-      const cache = previousCache as
-        | InfiniteData<IPagination<IComment>>
-        | undefined;
 
+      const cache = previousCache as InfiniteData<IPagination<IComment>> | undefined;
       if (cache) {
-        queryClient.setQueryData(RQ_KEY(variables.pageId), {
-          ...cache,
-          pages: cache.pages.map((page) => ({
-            ...page,
-            items: page.items.map((comment) =>
-              comment.id === variables.commentId
-                ? {
-                    ...comment,
-                    resolvedAt: variables.resolved ? new Date() : null,
-                    resolvedById: variables.resolved ? "optimistic" : null,
-                  }
-                : comment,
-            ),
+        queryClient.setQueryData(
+          RQ_KEY(variables.pageId),
+          updateCommentInCache(cache, variables.commentId, (comment) => ({
+            ...comment,
+            resolvedAt: variables.resolved ? new Date() : null,
+            resolvedById: variables.resolved ? "optimistic" : null,
+            resolvedBy: variables.resolved
+              ? ({ id: "optimistic", name: "", avatarUrl: null } as IComment["resolvedBy"])
+              : null,
           })),
-        });
+        );
       }
+
       return { previousCache };
     },
     onError: (_err, variables, context) => {
       if (context?.previousCache) {
-        queryClient.setQueryData(
-          RQ_KEY(variables.pageId),
-          context.previousCache,
-        );
+        queryClient.setQueryData(RQ_KEY(variables.pageId), context.previousCache);
       }
       notifications.show({
         message: t("Failed to resolve comment"),
         color: "red",
       });
     },
-    onSettled: (_data, _err, variables) => {
-      queryClient.invalidateQueries({ queryKey: RQ_KEY(variables.pageId) });
+    onSuccess: (data: IComment, variables) => {
+      const cache = queryClient.getQueryData(
+        RQ_KEY(data.pageId),
+      ) as InfiniteData<IPagination<IComment>> | undefined;
+
+      if (cache) {
+        queryClient.setQueryData(
+          RQ_KEY(data.pageId),
+          updateCommentInCache(cache, variables.commentId, (comment) => ({
+            ...comment,
+            resolvedAt: data.resolvedAt,
+            resolvedById: data.resolvedById,
+            resolvedBy: data.resolvedBy,
+          })),
+        );
+      }
+
+      notifications.show({
+        message: variables.resolved
+          ? t("Comment resolved successfully")
+          : t("Comment re-opened successfully"),
+      });
     },
   });
-}
+} 

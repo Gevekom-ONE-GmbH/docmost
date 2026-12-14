@@ -17,7 +17,7 @@ import { getVerifications } from "@/features/page-verification/services/page-ver
 import { getScimTokens } from "@/ee/scim/services/scim-token-service";
 
 export const prefetchWorkspaceMembers = () => {
-  const params: QueryParams = { limit: 100, query: "" };
+  const params: QueryParams = { limit: 100, query: "", status: "active" };
   queryClient.prefetchQuery({
     queryKey: ["workspaceMembers", params],
     queryFn: () => getWorkspaceMembers(params),

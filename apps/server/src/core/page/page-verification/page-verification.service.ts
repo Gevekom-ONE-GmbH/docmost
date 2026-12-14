@@ -117,6 +117,16 @@ export class PageVerificationService {
 
   /** Derive the effective status, factoring in expiry for verified records. */
   private deriveStatus(v: any): string {
+    // Since v0.98 the core invalidates an 'expiring' verification on content
+    // edits (invalidatedAt, PageVerificationInvalidationService). Treat it
+    // like an expired one so the page needs to be verified again.
+    if (
+      v.type !== VerificationType.QMS &&
+      v.status === VerificationStatus.VERIFIED &&
+      v.invalidatedAt
+    ) {
+      return VerificationStatus.EXPIRED;
+    }
     if (v.status === VerificationStatus.VERIFIED && v.expiresAt) {
       const now = Date.now();
       const expires = new Date(v.expiresAt).getTime();
@@ -292,6 +302,9 @@ export class PageVerificationService {
         rejectedAt: null,
         rejectedById: null,
         rejectionComment: null,
+        // re-verifying lifts a core edit invalidation (see deriveStatus)
+        invalidatedAt: null,
+        invalidatedById: null,
       },
       v.id,
     );

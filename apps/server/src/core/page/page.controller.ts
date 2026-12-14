@@ -37,6 +37,7 @@ import {
 } from '../casl/interfaces/space-ability.type';
 import SpaceAbilityFactory from '../casl/abilities/space-ability.factory';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
+import { RecentlyUpdatedDto } from './dto/recently-updated.dto';
 import { RecentPageDto } from './dto/recent-page.dto';
 import { CreatedByUserDto } from './dto/created-by-user.dto';
 import { DuplicatePageDto } from './dto/duplicate-page.dto';
@@ -54,6 +55,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { getPageTitle } from '../../common/helpers';
+import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('pages')
@@ -107,6 +109,7 @@ export class PageController {
     return { ...page, permissions };
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('labels')
   async getPageLabels(
@@ -165,6 +168,7 @@ export class PageController {
     );
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('backlinks-count')
   async getBacklinksCount(
@@ -180,6 +184,7 @@ export class PageController {
     return this.backlinkService.countByPageId(page.id, user.id);
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('backlinks')
   async getBacklinks(
@@ -278,7 +283,7 @@ export class PageController {
   async update(@Body() updatePageDto: UpdatePageDto, @AuthUser() user: User) {
     const page = await this.pageRepo.findById(updatePageDto.pageId);
 
-    if (!page) {
+    if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');
     }
 
@@ -428,6 +433,14 @@ export class PageController {
     });
   }
 
+  @ApiKeyScope('read')
+  @OAuthScope('read')
+  @HttpCode(HttpStatus.OK)
+  @Post('recently-updated')
+  async getRecentlyUpdatedPages(@Body() options: RecentlyUpdatedDto, @AuthUser() user: User) {
+    return this.pageRepo.getRecentlyUpdatedPages(user.id, user.workspaceId, options);
+  }
+
   @HttpCode(HttpStatus.OK)
   @Post('recent')
   @OAuthScope('read')
@@ -456,6 +469,7 @@ export class PageController {
     return this.pageService.getRecentPages(user.id, pagination);
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('created-by-user')
   async getCreatedByPages(
@@ -479,6 +493,7 @@ export class PageController {
     return this.pageService.getCreatedByPages(targetUserId, user.id, pagination, dto.spaceId);
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('trash')
   async getDeletedPages(
@@ -504,6 +519,7 @@ export class PageController {
     }
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/history')
   async getPageHistory(
@@ -521,6 +537,7 @@ export class PageController {
     return this.pageHistoryService.findHistoryByPageId(page.id, pagination);
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/history/info')
   async getPageHistoryInfo(
@@ -557,6 +574,7 @@ export class PageController {
       );
     }
     let spaceId = dto.spaceId;
+    let pageId: string;
 
     if (dto.pageId) {
       const page = await this.pageRepo.findById(dto.pageId);
@@ -565,6 +583,7 @@ export class PageController {
       }
 
       spaceId = page.spaceId;
+      pageId = page.id;
     }
 
     const ability = await this.spaceAbility.createForUser(user, spaceId);
@@ -580,7 +599,7 @@ export class PageController {
     return this.pageService.getSidebarPages(
       spaceId,
       pagination,
-      dto.pageId,
+      pageId,
       user.id,
       spaceCanEdit,
     );
@@ -618,11 +637,8 @@ export class PageController {
     await this.pageAccessService.validateCanEdit(movedPage, user);
 
     // Moves only accessible pages; inaccessible child pages become root pages in original space
-    const { childPageIds } = await this.pageService.movePageToSpace(
-      movedPage,
-      dto.spaceId,
-      user.id,
-    );
+    const { childPageIds, deletedShares } =
+      await this.pageService.movePageToSpace(movedPage, dto.spaceId, user.id);
 
     this.auditService.log({
       event: AuditEvent.PAGE_MOVED_TO_SPACE,
@@ -640,6 +656,21 @@ export class PageController {
         ...(childPageIds.length > 0 && { childPageIds }),
       },
     });
+
+    for (const share of deletedShares) {
+      this.auditService.log({
+        event: AuditEvent.SHARE_DELETED,
+        resourceType: AuditResource.SHARE,
+        resourceId: share.id,
+        spaceId: share.spaceId,
+        changes: {
+          before: {
+            pageId: share.pageId,
+            spaceId: share.spaceId,
+          },
+        },
+      });
+    }
   }
 
   @HttpCode(HttpStatus.OK)
@@ -792,6 +823,7 @@ export class PageController {
     return result;
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/breadcrumbs')
   async getPageBreadcrumbs(@Body() dto: PageIdDto, @AuthUser() user: User) {

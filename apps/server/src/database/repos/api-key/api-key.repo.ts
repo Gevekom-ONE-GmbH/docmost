@@ -23,6 +23,7 @@ export class ApiKeyRepo {
     'creatorId',
     'workspaceId',
     'expiresAt',
+    'scopes',
     'lastUsedAt',
     'createdAt',
     'updatedAt',

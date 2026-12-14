@@ -195,7 +195,10 @@ export class ApiKeyService {
       throw new UnauthorizedException();
     }
 
-    const user = await this.userRepo.findById(payload.sub, payload.workspaceId);
+    // same user shape as the session path in JwtStrategy (incl. timezone)
+    const user = await this.userRepo.findById(payload.sub, payload.workspaceId, {
+      includeTimezone: true,
+    });
     if (!user || isUserDisabled(user)) {
       throw new UnauthorizedException();
     }
@@ -214,6 +217,13 @@ export class ApiKeyService {
     // best-effort last-used tracking; must not block the request
     void this.apiKeyRepo.updateLastUsedAt(apiKey.id).catch(() => undefined);
 
-    return { user, workspace };
+    // Since v0.98 the core JwtAuthGuard enforces key scopes (user.apiKey.scopes):
+    // keys without 'write' may only reach @ApiKeyScope('read') routes. The
+    // api_keys.scopes column defaults to ["read", "write"].
+    const scopes = Array.isArray(apiKey.scopes)
+      ? (apiKey.scopes as string[])
+      : ['read', 'write'];
+
+    return { user, workspace, apiKey: { id: apiKey.id, scopes } };
   }
 }

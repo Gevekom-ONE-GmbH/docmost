@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Text, Box, Badge, Tooltip } from "@mantine/core";
+import { Group, Text, Box, Badge } from "@mantine/core";
 import React, { useEffect, useRef, useState } from "react";
 import classes from "./comment.module.css";
 import { useAtom, useAtomValue } from "jotai";
@@ -9,12 +9,12 @@ import { showTabAtElement } from "@/features/editor/utils";
 import { isEditorReady } from "@docmost/editor-ext";
 import CommentActions from "@/features/comment/components/comment-actions";
 import CommentMenu from "@/features/comment/components/comment-menu";
-import { IconCircleCheck, IconCircleCheckFilled } from "@tabler/icons-react";
+import ResolveComment from "@/features/comment/components/resolve-comment";
 import { useHover } from "@mantine/hooks";
 import {
   useDeleteCommentMutation,
-  useUpdateCommentMutation,
   useResolveCommentMutation,
+  useUpdateCommentMutation,
 } from "@/features/comment/queries/comment-query";
 import { IComment } from "@/features/comment/types/comment.types";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
@@ -45,8 +45,6 @@ function CommentListItem({
   const deleteCommentMutation = useDeleteCommentMutation(comment.pageId);
   const resolveCommentMutation = useResolveCommentMutation();
   const [currentUser] = useAtom(currentUserAtom);
-  // Clean-room: comment resolution is enabled (no EE license gate).
-  const canResolve = true;
   const createdAtAgo = useTimeAgo(comment.createdAt);
 
   useEffect(() => {
@@ -85,8 +83,6 @@ function CommentListItem({
   }
 
   async function handleResolveComment() {
-    if (!canResolve) return;
-    
     try {
       const isResolved = comment.resolvedAt != null;
       
@@ -142,33 +138,13 @@ function CommentListItem({
             </Text>
 
             <div style={{ visibility: hovered ? "visible" : "hidden" }}>
-              {!comment.parentCommentId && canComment && canResolve && (
-                <Tooltip
-                  label={
-                    comment.resolvedAt != null
-                      ? t("Re-open comment")
-                      : t("Resolve comment")
-                  }
-                  withArrow
-                >
-                  <ActionIcon
-                    variant="default"
-                    style={{ border: "none" }}
-                    onClick={handleResolveComment}
-                    loading={resolveCommentMutation.isPending}
-                    aria-label={
-                      comment.resolvedAt != null
-                        ? t("Re-open comment")
-                        : t("Resolve comment")
-                    }
-                  >
-                    {comment.resolvedAt != null ? (
-                      <IconCircleCheckFilled size={20} stroke={2} />
-                    ) : (
-                      <IconCircleCheck size={20} stroke={2} />
-                    )}
-                  </ActionIcon>
-                </Tooltip>
+              {!comment.parentCommentId && canComment && (
+                <ResolveComment
+                  editor={editor}
+                  commentId={comment.id}
+                  pageId={comment.pageId}
+                  resolvedAt={comment.resolvedAt}
+                />
               )}
 
               <CommentMenu

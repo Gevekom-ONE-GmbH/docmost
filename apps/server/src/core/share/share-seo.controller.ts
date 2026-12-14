@@ -7,6 +7,8 @@ import { validate as isValidUUID } from 'uuid';
 import { WorkspaceResolverService } from '../../integrations/multi-workspace/workspace-resolver.service';
 import { Workspace } from '@docmost/db/types/entity.types';
 import { htmlEscape } from '../../common/helpers/html-escaper';
+import { getWorkspaceDefaultLocale } from '../workspace/workspace.util';
+import { DEFAULT_LOCALE } from '../workspace/workspace.constants';
 
 @Controller('share')
 export class ShareSeoController {
@@ -60,6 +62,13 @@ export class ShareSeoController {
           workspace.id,
           { includeContent: false },
         );
+        const sharingAllowed = await this.shareService.isSharingAllowed(
+          workspace.id,
+          shared.share.spaceId,
+        );
+        if (!sharingAllowed) {
+          return this.sendIndex(indexFilePath, res);
+        }
         title = shared.page.title;
         searchIndexing = shared.share.searchIndexing;
       } catch (err) {
@@ -80,8 +89,11 @@ export class ShareSeoController {
         .filter(Boolean)
         .join('\n    ');
 
+      const lang = getWorkspaceDefaultLocale(workspace) ?? DEFAULT_LOCALE;
+
       const html = fs.readFileSync(indexFilePath, 'utf8');
       const transformedHtml = html
+        .replace(/<html lang="[^"]*"/i, () => `<html lang="${lang}"`)
         .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${metaTitle}</title>`)
         .replace(metaTagVar, () => metaTags);
 
