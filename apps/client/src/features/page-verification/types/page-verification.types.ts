@@ -21,6 +21,7 @@ export enum VerificationStatus {
   DRAFT = "draft",
   IN_APPROVAL = "in_approval",
   VERIFIED = "verified",
+  APPROVED = "approved",
   EXPIRING = "expiring",
   EXPIRED = "expired",
   OBSOLETE = "obsolete",

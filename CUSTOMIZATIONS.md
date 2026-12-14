@@ -210,8 +210,9 @@ hängt an einem EE-Scheduler → Ablauf-Status wird stattdessen beim Lesen aus `
 abgeleitet (Schwelle 14 Tage); Ablauf-**Benachrichtigungen** per Cron sind nicht dabei.
 
 **Statusfluss:** `expiring`-Typ: (none) → `verified` → abgeleitet `expiring`/`expired`.
-`qms`-Typ: `draft` → `in_approval` (submit) → `verified` (verify) bzw. zurück zu `draft`
-(reject) → `obsolete`.
+`qms`-Typ: `draft` → `in_approval` (submit) → `approved` (verify) bzw. zurück zu `draft`
+(reject) → `obsolete`. Seit 14.12.2026 heißt der QMS-Endstatus wie im Kern `approved`
+(vorher `verified`; Datenmigration `20261214T120000-qms-approved-status`).
 
 **Server — neue Dateien:**
 - `apps/server/src/core/page/page-verification/` (controller, service, module, dto)
@@ -241,12 +242,11 @@ Kern geholt — Migration `20261109T163042-page-verification-updates` (`invalida
 **jeder inhaltlichen Bearbeitung** aufruft (nicht lizenz-gegated): `expiring`-Verifizierungen
 bekommen `invalidated_at`, QMS-Seiten `in_approval`/`approved` fallen auf `draft` zurück.
 Unser Service wertet `invalidatedAt` als `expired` (`deriveStatus`) und setzt es bei `verify()`
-zurück. **Abweichung:** Upstreams QMS-Endstatus heißt `approved`, unserer `verified` — Kern-
-Funktionen, die `approved` erwarten (Invalidierung freigegebener QMS-Seiten, Suchfilter
-„Verified only", Edit-Lock), greifen bei unseren QMS-Seiten nicht. Die Such-Integration
+zurück. Unser QMS-Endstatus heißt seit 14.12.2026 wie upstream `approved`, damit die
+Kern-Invalidierung freigegebener QMS-Seiten auch bei uns greift. Die Such-Integration
 (`search.controller.ts`: `verifiedOnly` + `verificationStatus` in Treffern;
-`search-spotlight-filters.tsx`) ist weiterhin per `Feature.PAGE_VERIFICATION` gegated —
-bewusst nicht freigeschaltet, solange die Status-Namen abweichen.
+`search-spotlight-filters.tsx`) bleibt per `Feature.PAGE_VERIFICATION` gegated —
+**bewusst nicht freigeschaltet** (Entscheidung 14.12.2026).
 
 **Wo die Flows anpassbar sind:**
 - **Statusfluss / Ablauf-Logik (Server):** `apps/server/src/core/page/page-verification/page-verification.service.ts` — Status-Übergänge, `computeExpiresAt()` (Period/Fixed/Indefinite) und `EXPIRING_THRESHOLD_DAYS` (Vorwarn-Fenster, aktuell 14 Tage).

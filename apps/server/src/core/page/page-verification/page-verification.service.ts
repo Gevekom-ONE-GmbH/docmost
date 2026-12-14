@@ -32,6 +32,8 @@ export const VerificationStatus = {
   DRAFT: 'draft',
   IN_APPROVAL: 'in_approval',
   VERIFIED: 'verified',
+  // final QMS status, same value as the core (page-verification-status.utils)
+  APPROVED: 'approved',
   EXPIRING: 'expiring',
   EXPIRED: 'expired',
   OBSOLETE: 'obsolete',
@@ -127,7 +129,10 @@ export class PageVerificationService {
     ) {
       return VerificationStatus.EXPIRED;
     }
-    if (v.status === VerificationStatus.VERIFIED && v.expiresAt) {
+    const isConfirmed =
+      v.status === VerificationStatus.VERIFIED ||
+      v.status === VerificationStatus.APPROVED;
+    if (isConfirmed && v.expiresAt) {
       const now = Date.now();
       const expires = new Date(v.expiresAt).getTime();
       if (now >= expires) return VerificationStatus.EXPIRED;
@@ -193,7 +198,12 @@ export class PageVerificationService {
           [VerificationStatus.DRAFT].includes(status as any),
         canMarkObsolete:
           canManage &&
-          [VerificationStatus.VERIFIED, VerificationStatus.EXPIRING, VerificationStatus.EXPIRED].includes(
+          [
+            VerificationStatus.VERIFIED,
+            VerificationStatus.APPROVED,
+            VerificationStatus.EXPIRING,
+            VerificationStatus.EXPIRED,
+          ].includes(
             status as any,
           ),
       },
@@ -295,7 +305,11 @@ export class PageVerificationService {
 
     await this.verificationRepo.update(
       {
-        status: VerificationStatus.VERIFIED,
+        // QMS ends in 'approved' like the core expects; 'expiring' stays 'verified'
+        status:
+          v.type === VerificationType.QMS
+            ? VerificationStatus.APPROVED
+            : VerificationStatus.VERIFIED,
         verifiedAt: new Date(),
         verifiedById: user.id,
         expiresAt,

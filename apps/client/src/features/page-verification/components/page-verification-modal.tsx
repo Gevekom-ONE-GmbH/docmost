@@ -41,6 +41,7 @@ interface PageVerificationModalProps {
 
 const STATUS_COLOR: Record<string, string> = {
   verified: "green",
+  approved: "green",
   expiring: "yellow",
   expired: "red",
   in_approval: "blue",

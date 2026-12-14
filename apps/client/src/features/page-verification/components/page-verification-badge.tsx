@@ -20,6 +20,7 @@ const STATUS_META: Record<
   { color: string; label: string; Icon: typeof IconShieldCheck }
 > = {
   verified: { color: "blue", label: "Verified", Icon: IconRosetteDiscountCheck },
+  approved: { color: "blue", label: "Approved", Icon: IconRosetteDiscountCheck },
   expiring: { color: "yellow", label: "Expiring soon", Icon: IconClock },
   expired: { color: "red", label: "Expired", Icon: IconAlertTriangle },
   in_approval: { color: "blue", label: "In approval", Icon: IconClock },
