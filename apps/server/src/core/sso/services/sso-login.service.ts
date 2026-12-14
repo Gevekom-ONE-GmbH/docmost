@@ -373,7 +373,10 @@ export class SsoLoginService {
       ) {
         throw new SsoLoginError(
           SsoErrorCode.NO_SPACE_ACCESS,
-          `no usable "docmost_spaces" claim for sub ${identity.sub}`,
+          `no usable "docmost_spaces" claim for sub ${identity.sub}` +
+            (spaceIds?.length
+              ? ` (claimed, none in this workspace: ${spaceIds.slice(0, 20).join(', ')})`
+              : ''),
         );
       }
     }
