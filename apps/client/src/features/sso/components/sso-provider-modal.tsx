@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ActionIcon,
+  Alert,
   Button,
   CopyButton,
   Group,
@@ -27,10 +28,20 @@ interface Props {
   provider?: ISsoProvider | null;
 }
 
-export default function SsoProviderModal({ opened, onClose, provider }: Props) {
+export default function SsoProviderModal({
+  opened,
+  onClose,
+  provider: providerProp,
+}: Props) {
   const { t } = useTranslation();
   const createMutation = useCreateSsoProviderMutation();
   const updateMutation = useUpdateSsoProviderMutation();
+  // After a successful create the modal stays open in edit mode for the new
+  // provider, so the callback URL can be copied right away.
+  const [createdProvider, setCreatedProvider] = useState<ISsoProvider | null>(
+    null,
+  );
+  const provider = providerProp ?? createdProvider;
   const isEdit = !!provider;
 
   const form = useForm({
@@ -39,7 +50,7 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
       oidcIssuer: "",
       oidcClientId: "",
       oidcClientSecret: "",
-      isEnabled: true,
+      isEnabled: false,
       allowSignup: false,
       groupSync: false,
     },
@@ -55,31 +66,36 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
           return t("Enter a valid URL");
         }
       },
-      oidcClientId: (v) => (v.trim() ? null : t("Client ID is required")),
-      oidcClientSecret: (v) =>
-        isEdit && provider?.hasSecret
+      // Client ID and secret are only mandatory when the provider is enabled.
+      oidcClientId: (v, values) =>
+        !values.isEnabled || v.trim() ? null : t("Client ID is required"),
+      oidcClientSecret: (v, values) =>
+        !values.isEnabled || v || provider?.hasSecret
           ? null
-          : v
-            ? null
-            : t("Client secret is required"),
+          : t("Client secret is required"),
     },
   });
 
-  useEffect(() => {
-    if (!opened) return;
+  const fillForm = (provider: ISsoProvider | null | undefined) => {
     form.setValues({
       name: provider?.name ?? "",
       oidcIssuer: provider?.oidcIssuer ?? "",
       oidcClientId: provider?.oidcClientId ?? "",
       oidcClientSecret: "",
-      isEnabled: provider?.isEnabled ?? true,
+      isEnabled: provider?.isEnabled ?? false,
       allowSignup: provider?.allowSignup ?? false,
       groupSync: provider?.groupSync ?? false,
     });
     form.resetDirty();
     form.clearErrors();
+  };
+
+  useEffect(() => {
+    if (!opened) return;
+    setCreatedProvider(null);
+    fillForm(providerProp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, provider?.id]);
+  }, [opened, providerProp?.id]);
 
   const handleSubmit = form.onSubmit(async (values) => {
     const base = {
@@ -97,10 +113,12 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
     try {
       if (provider) {
         await updateMutation.mutateAsync({ providerId: provider.id, ...base });
+        onClose();
       } else {
-        await createMutation.mutateAsync(base);
+        const created = await createMutation.mutateAsync(base);
+        setCreatedProvider(created);
+        fillForm(created);
       }
-      onClose();
     } catch {
       // error toast is shown by the mutation
     }
@@ -117,6 +135,13 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
     >
       <form onSubmit={handleSubmit}>
         <Stack>
+          {!isEdit && (
+            <Alert color="blue" variant="light">
+              {t(
+                "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.",
+              )}
+            </Alert>
+          )}
           <TextInput
             label={t("Name")}
             description={t("Shown on the sign-in button.")}
@@ -133,7 +158,7 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
           />
           <TextInput
             label={t("Client ID")}
-            required
+            withAsterisk={form.values.isEnabled}
             autoComplete="off"
             {...form.getInputProps("oidcClientId")}
           />
@@ -148,7 +173,7 @@ export default function SsoProviderModal({ opened, onClose, provider }: Props) {
                 : undefined
             }
             autoComplete="new-password"
-            required={!provider?.hasSecret}
+            withAsterisk={form.values.isEnabled && !provider?.hasSecret}
             {...form.getInputProps("oidcClientSecret")}
           />
           {provider && (

@@ -193,6 +193,60 @@ describe('SsoProviderService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('creates a disabled provider without client id and secret', async () => {
+      await service.create(
+        { name: 'X', oidcIssuer: 'https://auth.example.com' },
+        user,
+        workspace,
+      );
+      expect(repo.insert.mock.calls[0][0]).toMatchObject({
+        oidcClientId: null,
+        oidcClientSecret: null,
+        isEnabled: false,
+      });
+    });
+
+    it.each([
+      [undefined, 's'],
+      ['', 's'],
+      ['c', undefined],
+    ])('refuses enabling with client id %p and secret %p', async (id, sec) => {
+      await expect(
+        service.create(
+          {
+            name: 'X',
+            oidcIssuer: 'https://auth.example.com',
+            oidcClientId: id,
+            oidcClientSecret: sec,
+            isEnabled: true,
+          },
+          user,
+          workspace,
+        ),
+      ).rejects.toThrow(
+        'Client ID and client secret are required to enable the provider',
+      );
+      expect(repo.insert).not.toHaveBeenCalled();
+    });
+
+    it('creates an enabled provider with client id and secret', async () => {
+      await service.create(
+        {
+          name: 'X',
+          oidcIssuer: 'https://auth.example.com',
+          oidcClientId: 'c',
+          oidcClientSecret: 's',
+          isEnabled: true,
+        },
+        user,
+        workspace,
+      );
+      expect(repo.insert.mock.calls[0][0]).toMatchObject({
+        oidcClientId: 'c',
+        isEnabled: true,
+      });
+    });
+
     it.each(['http://auth.example.com', 'http://localhost:8080', 'nonsense'])(
       'refuses issuer %p in production',
       async (issuer) => {
@@ -310,6 +364,33 @@ describe('SsoProviderService', () => {
           workspace,
         ),
       ).resolves.toMatchObject({ isEnabled: true, hasSecret: true });
+    });
+
+    it('refuses enabling a provider that has no client id', async () => {
+      repo.findOidcById.mockResolvedValue(
+        row({ isEnabled: false, oidcClientId: null }),
+      );
+      await expect(
+        service.update({ providerId: PROVIDER_ID, isEnabled: true }, workspace),
+      ).rejects.toThrow('Client ID and client secret are required');
+    });
+
+    it('refuses clearing the client id of an enabled provider', async () => {
+      await expect(
+        service.update({ providerId: PROVIDER_ID, oidcClientId: '' }, workspace),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('allows enabling when the client id comes with the same update', async () => {
+      repo.findOidcById.mockResolvedValue(
+        row({ isEnabled: false, oidcClientId: null }),
+      );
+      await expect(
+        service.update(
+          { providerId: PROVIDER_ID, isEnabled: true, oidcClientId: 'c' },
+          workspace,
+        ),
+      ).resolves.toMatchObject({ isEnabled: true });
     });
 
     it('validates a changed issuer', async () => {

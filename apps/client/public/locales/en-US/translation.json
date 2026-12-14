@@ -2674,5 +2674,6 @@
   "Managed by the portal": "Managed by the portal",
   "No Docmost space has been shared with you yet. Access is granted through a project in the portal.": "No Docmost space has been shared with you yet. Access is granted through a project in the portal.",
   "Sync space access from the portal": "Sync space access from the portal",
-  "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.": "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai."
+  "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.": "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.",
+  "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.": "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider."
 }

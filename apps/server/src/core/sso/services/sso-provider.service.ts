@@ -35,6 +35,9 @@ const AUDITED_FIELDS = [
   'groupSync',
 ] as const;
 
+const ENABLE_REQUIREMENTS_MESSAGE =
+  'Client ID and client secret are required to enable the provider';
+
 @Injectable()
 export class SsoProviderService {
   private readonly logger = new Logger(SsoProviderService.name);
@@ -111,16 +114,15 @@ export class SsoProviderService {
     const issuer = this.checkIssuer(dto.oidcIssuer);
     const secret = dto.oidcClientSecret ? dto.oidcClientSecret : null;
     const isEnabled = dto.isEnabled ?? false;
-    if (isEnabled && !secret) {
-      throw new BadRequestException(
-        'A client secret is required to enable the provider',
-      );
+    const clientId = dto.oidcClientId ? dto.oidcClientId : null;
+    if (isEnabled && (!clientId || !secret)) {
+      throw new BadRequestException(ENABLE_REQUIREMENTS_MESSAGE);
     }
 
     const provider = await this.providerRepo.insert({
       name: dto.name,
       oidcIssuer: issuer,
-      oidcClientId: dto.oidcClientId,
+      oidcClientId: clientId,
       oidcClientSecret: secret
         ? encryptSecret(secret, this.environmentService.getAppSecret())
         : null,
@@ -153,7 +155,9 @@ export class SsoProviderService {
     if (dto.oidcIssuer !== undefined) {
       values.oidcIssuer = this.checkIssuer(dto.oidcIssuer);
     }
-    if (dto.oidcClientId !== undefined) values.oidcClientId = dto.oidcClientId;
+    if (dto.oidcClientId !== undefined) {
+      values.oidcClientId = dto.oidcClientId ? dto.oidcClientId : null;
+    }
     if (dto.allowSignup !== undefined) values.allowSignup = dto.allowSignup;
     if (dto.isEnabled !== undefined) values.isEnabled = dto.isEnabled;
     if (dto.groupSync !== undefined) values.groupSync = dto.groupSync;
@@ -168,10 +172,12 @@ export class SsoProviderService {
 
     const willBeEnabled = values.isEnabled ?? existing.isEnabled;
     const willHaveSecret = secretChanged || !!existing.oidcClientSecret;
-    if (willBeEnabled && !willHaveSecret) {
-      throw new BadRequestException(
-        'A client secret is required to enable the provider',
-      );
+    const willHaveClientId =
+      values.oidcClientId !== undefined
+        ? !!values.oidcClientId
+        : !!existing.oidcClientId;
+    if (willBeEnabled && (!willHaveSecret || !willHaveClientId)) {
+      throw new BadRequestException(ENABLE_REQUIREMENTS_MESSAGE);
     }
 
     const updated =

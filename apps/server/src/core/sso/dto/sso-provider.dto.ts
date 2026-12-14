@@ -24,11 +24,12 @@ export class CreateSsoProviderDto {
   @MaxLength(500)
   oidcIssuer: string;
 
+  /** May be empty while the app is not yet registered at the IdP. */
+  @IsOptional()
   @Transform(trim)
   @IsString()
-  @IsNotEmpty()
   @MaxLength(255)
-  oidcClientId: string;
+  oidcClientId?: string;
 
   /** Write-only; omitted or empty = no secret (create) / unchanged (update). */
   @IsOptional()
@@ -73,7 +74,6 @@ export class UpdateSsoProviderDto extends SsoProviderIdDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @IsNotEmpty()
   @MaxLength(255)
   oidcClientId?: string;
 
