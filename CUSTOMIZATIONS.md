@@ -419,6 +419,79 @@ Upstream-Specs, die wegen unserer Änderungen angepasst sind (beim Upgrade mitzi
 - `integrations/export/export.service.spec.ts`: Mock für
   `filterAccessiblePageIdsWithPermissions` (A7).
 
+### B11) OIDC-Anmeldung über den gevekom-Anmeldedienst (Clean-Room, seit 12/2026)
+
+Persönliche Konten statt Dienstkonten je Bereich. Vertrag:
+`claude-arbeitsstand/vertraege/CONTRACT-docmost-oidc.md`.
+
+**Was schon im Kern liegt:**
+- Schema: `auth_providers`, `auth_accounts`, `workspaces.enforce_sso`, `workspaces.email_domains`.
+- `openid-client` ist bereits Abhängigkeit.
+- Die öffentlichen Workspace-Daten listen aktive Provider auf.
+
+**Was wir nachbauen:** Server-Logik, Einstellungsseite, Login-Knopf und Fehlerseite. EE-Code wird nicht verwendet.
+
+**Server — neue Dateien:** `apps/server/src/core/sso/`
+- `sso.module.ts`, `sso.constants.ts`
+- Controller: `sso-oidc.controller.ts`, `sso-provider.controller.ts`
+- DTO
+- Repos: `sso-provider`, `sso-account`, `sso-group-sync`
+- Services: `oidc-client`, `sso-flow`, `sso-login`, `sso-provider`, `sso-group-sync`
+- Utils: `sso-crypto`, `sso-redirect`, `sso-issuer`
+- Specs, darunter `sso-oidc.integration.spec.ts` mit einem Mock-IdP über HTTP
+
+**Server — Touch-Points:**
+- `core/core.module.ts`: `SsoModule` in `imports`.
+- `core/auth/auth.util.ts`:
+  - `isEmailAllowed`: Ein Eintrag mit `@` ist eine volle Adresse, sonst eine Domain. `validateAllowedEmail` nutzt die Funktion.
+  - `validateSsoEnforcementForUser`: Owner sind ausgenommen.
+  - Exportiertes `setAuthCookie(res, token, env)`.
+- `core/auth/auth.controller.ts` + `services/auth.service.ts`: Bei `enforceSso` sind Login, Passwort vergessen, Zurücksetzen und Verify-Token nur für Owner erlaubt (`validateSsoEnforcementByEmail/ByToken`). Der Controller delegiert `setAuthCookie` an die Util.
+- `core/workspace/services/workspace.service.ts` `update()`: `emailDomains` akzeptiert Domains und volle Adressen (`workspace.util.ts`: `normalizeEmailDomainEntry`, `isValidEmailDomainEntry`).
+- `apps/server/package.json`, Jest `transformIgnorePatterns`: `openid-client|oauth4webapi|jose`. Die Pakete sind reines ESM.
+
+**Routen:**
+- `GET /api/sso/oidc/:providerId/login?redirect=` und `GET /api/sso/oidc/:providerId/callback`.
+- Ablauf: PKCE S256, `client_secret_post`, State-Cookie `docmost_sso_state` (HMAC, 10 min, Pfad `/api/sso`).
+- Fehler leiten auf `/sso/error?code=` weiter: `session_expired`, `provider_disabled`, `signup_disabled`, `email_domain_not_allowed`, `account_deactivated`, `identity_mismatch`, `email_missing`, `no_space_access`, `idp_error`.
+- Verwaltung (nur Owner und Admin): `POST /api/sso/providers` sowie `/create`, `/update`, `/delete`.
+- Das Secret liegt AES-256-GCM-verschlüsselt (`v1:`) mit einem aus `APP_SECRET` abgeleiteten Schlüssel. Wird `APP_SECRET` geändert, muss das Secret neu eingetragen werden.
+
+**Konten:**
+- Zuordnung über `auth_accounts` (Provider + `sub`).
+- Bestehende Konten werden beim ersten Login einmalig über die E-Mail verknüpft.
+- Neue Konten entstehen nur bei `allowSignup`, und nur wenn die Adresse in der Workspace-Liste steht.
+
+**Gruppenabgleich (`groupSync`, nur docmost.gevekom.one):**
+- Claim `docmost_spaces` (Bereichs-IDs).
+- Je Bereich gibt es eine verwaltete Gruppe (`isExternal`, `scimExternalId = gvk-space:<spaceId>`, Name „<Bereich> · Leser (Portal)“) mit der Rolle `reader` im Bereich.
+- Bei jedem Login wird die Person in diese Gruppen aufgenommen bzw. aus ihnen entfernt. Andere Gruppen und direkte Rollen bleiben unberührt, Docmost nimmt immer die höchste Rolle.
+- Ohne Bereich wird kein neues Konto angelegt.
+- Der Kern schützt externe Gruppen serverseitig nicht. Manuelle Änderungen setzt der nächste Login zurück.
+
+**Client — neue Dateien:**
+- `apps/client/src/features/sso/` (Typen, Service, Queries, Utils mit Tests; Komponenten `sso-login`, `sso-provider-list`, `sso-provider-modal`, `allowed-entries-form`, `enforce-sso-switch`)
+- `pages/settings/workspace/security-sso.tsx`
+- `pages/auth/sso-error.tsx`
+- `features/group/components/external-group-badge.tsx`
+
+**Client — Touch-Points:**
+- `App.tsx`: `Security` lädt `@/pages/settings/workspace/security-sso.tsx`, `SsoError` lädt `@/pages/auth/sso-error.tsx`. Die Routen `/settings/security` und `/sso/error` bleiben gleich.
+- `features/auth/components/login-form.tsx`:
+  - `SsoLogin` kommt aus `@/features/sso/...`.
+  - Bei `enforceSso` blendet der Link „Owner login with password“ das Passwortformular ein.
+- `features/auth/components/invite-sign-up-form.tsx`: Import von `SsoLogin` umgestellt.
+- `components/settings/settings-sidebar.tsx`: Beim Eintrag „Security & SSO“ fällt `Feature.SECURITY_SETTINGS` weg, er bleibt Admins vorbehalten. Prefetch über `prefetchSsoProviders`.
+- `components/settings/settings-queries.tsx`: `getSsoProviders` aus `features/sso`.
+- Gruppen-UI (`group.types.ts` `isExternal`, `group-list.tsx`, `group-details.tsx`, `group-members.tsx`, `group-action-menu.tsx`): externe Gruppen tragen das Badge „Vom Portal verwaltet“. Mitglieder ändern, Bearbeiten und Löschen sind ausgeblendet.
+- Locales `de-DE`/`en-US`: neue Schlüssel am Ende angehängt.
+- `features/workspace/types/workspace.types.ts` importiert weiter den Typ `IAuthProvider` aus `@/ee/security/types`. Der Import ist nur ein Typ, es läuft kein EE-Code.
+
+**Betrieb:**
+- Liegt der Anmeldedienst aus Sicht der Container in einem privaten Netz, muss es in `ALLOWED_PRIVATE_NETWORKS` stehen (SSRF-Schutz).
+- Die HAProxy-Weiche (A3) muss `/api/sso/oidc/*` unverändert durchlassen.
+- Der Abgleich läuft nur beim Login. `JWT_TOKEN_EXPIRES_IN` bestimmt deshalb, wie lange entzogene Leserechte nachwirken.
+
 ## Hinweise zur Backend-API (native Docmost-Features)
 
 Kein Fork-Code, aber für die Backend-Integration relevant:

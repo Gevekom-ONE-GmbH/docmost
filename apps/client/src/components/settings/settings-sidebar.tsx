@@ -104,7 +104,6 @@ const groupedData: DataGroup[] = [
         label: "Security & SSO",
         icon: IconLock,
         path: "/settings/security",
-        feature: Feature.SECURITY_SETTINGS,
         role: "admin",
       },
       { label: "Groups", icon: IconUsersGroup, path: "/settings/groups" },
@@ -211,13 +210,6 @@ export default function SettingsSidebar() {
 
   const isItemDisabled = (item: DataItem) => {
     if (!item.feature) return false;
-    // a lapsed license must still reach the export switch to turn it off
-    if (
-      item.path === "/settings/security" &&
-      workspace?.settings?.export?.disabled
-    ) {
-      return false;
-    }
     return !hasFeature(item.feature);
   };
 
@@ -256,10 +248,7 @@ export default function SettingsSidebar() {
               }
               break;
             case "Security & SSO":
-              prefetchHandler = () => {
-                prefetchSsoProviders();
-                prefetchScimTokens();
-              };
+              prefetchHandler = prefetchSsoProviders;
               break;
             case "Public sharing":
               prefetchHandler = prefetchShares;

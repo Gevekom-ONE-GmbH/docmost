@@ -17,10 +17,10 @@ import { useRedirectIfAuthenticated } from "@/features/auth/hooks/use-redirect-i
 import { Link } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import { useTranslation } from "react-i18next";
-import SsoLogin from "@/ee/components/sso-login.tsx";
+import SsoLogin from "@/features/sso/components/sso-login.tsx";
 import { useWorkspacePublicDataQuery } from "@/features/workspace/queries/workspace-query.ts";
 import { Error404 } from "@/components/ui/error-404.tsx";
-import React from "react";
+import React, { useState } from "react";
 import { AuthLayout } from "./auth-layout.tsx";
 
 const formSchema = z.object({
@@ -34,6 +34,8 @@ type FormValues = z.infer<typeof formSchema>;
 export function LoginForm() {
   const { t } = useTranslation();
   const { signIn, isLoading } = useAuth();
+  // With enforced SSO only owners may still use a password (exempt server-side).
+  const [showOwnerLogin, setShowOwnerLogin] = useState(false);
   useRedirectIfAuthenticated();
   const {
     data,
@@ -79,7 +81,21 @@ export function LoginForm() {
 
           <SsoLogin />
 
-          {!data?.enforceSso && (
+          {data?.enforceSso && !showOwnerLogin && (
+            <Group justify="center" mt="md">
+              <Anchor
+                component="button"
+                type="button"
+                size="xs"
+                c="dimmed"
+                onClick={() => setShowOwnerLogin(true)}
+              >
+                {t("Owner login with password")}
+              </Anchor>
+            </Group>
+          )}
+
+          {(!data?.enforceSso || showOwnerLogin) && (
             <>
               <form onSubmit={form.onSubmit(onSubmit, handleValidationFailure)}>
                 <TextInput

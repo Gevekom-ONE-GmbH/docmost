@@ -20,7 +20,10 @@ import {
   isUserDisabled,
   nanoIdGen,
 } from '../../../common/helpers';
-import { throwIfEmailNotVerified } from '../auth.util';
+import {
+  throwIfEmailNotVerified,
+  validateSsoEnforcementForUser,
+} from '../auth.util';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { MailService } from '../../../integrations/mail/mail.service';
 import ChangePasswordEmail from '@docmost/transactional/emails/change-password-email';
@@ -104,6 +107,38 @@ export class AuthService {
     });
 
     return this.sessionService.createSessionAndToken(user);
+  }
+
+  /**
+   * Gevekom B11: with enforced SSO only owners may use password login and
+   * "forgot password". No lookup happens while SSO is not enforced.
+   */
+  async validateSsoEnforcementByEmail(
+    workspace: Workspace,
+    email: string,
+  ): Promise<void> {
+    if (!workspace.enforceSso) return;
+    const user =
+      typeof email === 'string' && email
+        ? await this.userRepo.findByEmail(email, workspace.id)
+        : undefined;
+    validateSsoEnforcementForUser(workspace, user);
+  }
+
+  /** Same as above for password reset / token verification (user from token). */
+  async validateSsoEnforcementByToken(
+    workspace: Workspace,
+    token: string,
+  ): Promise<void> {
+    if (!workspace.enforceSso) return;
+    const userToken =
+      typeof token === 'string' && token
+        ? await this.userTokenRepo.findById(token, workspace.id)
+        : undefined;
+    const user = userToken
+      ? await this.userRepo.findById(userToken.userId, workspace.id)
+      : undefined;
+    validateSsoEnforcementForUser(workspace, user);
   }
 
   async register(createUserDto: CreateUserDto, workspaceId: string) {

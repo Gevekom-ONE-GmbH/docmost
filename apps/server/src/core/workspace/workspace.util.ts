@@ -71,3 +71,30 @@ export function seatLimitReachedMessage(limit: number, used: number): string {
   const verb = used === 1 ? 'is' : 'are';
   return `Your Starter license has ${limit} seats and ${used} ${verb} in use. Deactivate a member to free a seat.`;
 }
+
+// Gevekom B11: workspace e-mail allowlist entries (domains or full addresses)
+const EMAIL_DOMAIN_REGEX =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
+const EMAIL_LOCAL_PART_REGEX = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$/;
+
+/** Lower-case and trim; a leading "@" marks a domain and is dropped. */
+export function normalizeEmailDomainEntry(entry: string): string {
+  return (entry ?? '').trim().toLowerCase().replace(/^@/, '');
+}
+
+/** A normalized entry is either a domain or a full e-mail address. */
+export function isValidEmailDomainEntry(entry: string): boolean {
+  if (!entry || entry.length > 254) return false;
+  const at = entry.indexOf('@');
+  if (at === -1) return EMAIL_DOMAIN_REGEX.test(entry);
+  if (at !== entry.lastIndexOf('@')) return false;
+  const local = entry.slice(0, at);
+  const domain = entry.slice(at + 1);
+  return (
+    EMAIL_LOCAL_PART_REGEX.test(local) &&
+    !local.startsWith('.') &&
+    !local.endsWith('.') &&
+    !local.includes('..') &&
+    EMAIL_DOMAIN_REGEX.test(domain)
+  );
+}

@@ -38,6 +38,8 @@ import {
 import {
   getWorkspaceDefaultLocale,
   isAdminActingOnOwner,
+  isValidEmailDomainEntry,
+  normalizeEmailDomainEntry,
 } from '../workspace.util';
 import { v4 } from 'uuid';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -343,13 +345,12 @@ export class WorkspaceService {
     }
 
     if (updateWorkspaceDto.emailDomains) {
-      const regex =
-        /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
-      const emailDomains = updateWorkspaceDto.emailDomains.map((domain) =>
-        domain.trim().toLowerCase().replace(/^@/, ''),
+      // Gevekom B11: entries may be domains or full e-mail addresses
+      const emailDomains = updateWorkspaceDto.emailDomains.map((entry) =>
+        normalizeEmailDomainEntry(entry),
       );
       const invalidDomains = emailDomains.filter(
-        (domain) => !regex.test(domain),
+        (entry) => !isValidEmailDomainEntry(entry),
       );
       if (invalidDomains.length > 0) {
         throw new BadRequestException(

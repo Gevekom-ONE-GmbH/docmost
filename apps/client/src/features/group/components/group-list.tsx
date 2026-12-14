@@ -13,6 +13,7 @@ import { SearchInput } from "@/components/common/search-input.tsx";
 import NoTableResults from "@/components/common/no-table-results.tsx";
 import { usePaginateAndSearch } from "@/hooks/use-paginate-and-search.tsx";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
+import ExternalGroupBadge from "@/features/group/components/external-group-badge.tsx";
 import GroupActionMenu from "@/features/group/components/group-action-menu.tsx";
 
 export default function GroupList() {
@@ -64,6 +65,7 @@ export default function GroupList() {
                         <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
                           {group.name}
                         </AutoTooltipText>
+                        {group.isExternal && <ExternalGroupBadge />}
                         <Text fz="xs" c="dimmed" lineClamp={2}>
                           {group.description}
                         </Text>

@@ -7,6 +7,7 @@ import { useDisclosure } from "@mantine/hooks";
 import EditGroupModal from "@/features/group/components/edit-group-modal.tsx";
 import GroupActionMenu from "@/features/group/components/group-action-menu.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
+import ExternalGroupBadge from "@/features/group/components/external-group-badge.tsx";
 import { useTranslation } from "react-i18next";
 
 export default function GroupDetails() {
@@ -21,12 +22,13 @@ export default function GroupDetails() {
         <div>
           {/* Todo: back navigation */}
           <Title order={4}>{group.name}</Title>
+          {group.isExternal && <ExternalGroupBadge />}
           <Text c="dimmed">{group.description}</Text>
 
           <Group my="md" justify="flex-end">
             {isAdmin && (
               <>
-                <AddGroupMemberModal />
+                {!group.isExternal && <AddGroupMemberModal />}
                 <GroupActionMenu />
               </>
             )}

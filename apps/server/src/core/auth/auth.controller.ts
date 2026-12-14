@@ -30,7 +30,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { PasswordResetDto } from './dto/password-reset.dto';
 import { VerifyUserTokenDto } from './dto/verify-user-token.dto';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { validateSsoEnforcement } from './auth.util';
+import { setAuthCookie } from './auth.util';
 import { ModuleRef } from '@nestjs/core';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import {
@@ -59,7 +59,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
     @Body() loginInput: LoginDto,
   ) {
-    validateSsoEnforcement(workspace);
+    // Gevekom B11: with enforced SSO only owners may log in with a password
+    await this.authService.validateSsoEnforcementByEmail(
+      workspace,
+      loginInput.email,
+    );
 
     let MfaModule: any;
     let isMfaModuleReady = false;
@@ -147,7 +151,10 @@ export class AuthController {
     @Body() forgotPasswordDto: ForgotPasswordDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    await this.authService.validateSsoEnforcementByEmail(
+      workspace,
+      forgotPasswordDto.email,
+    );
     return this.authService.forgotPassword(forgotPasswordDto, workspace);
   }
 
@@ -158,7 +165,10 @@ export class AuthController {
     @Body() passwordResetDto: PasswordResetDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    await this.authService.validateSsoEnforcementByToken(
+      workspace,
+      passwordResetDto.token,
+    );
     const result = await this.authService.passwordReset(
       passwordResetDto,
       workspace,
@@ -183,7 +193,10 @@ export class AuthController {
     @Body() verifyUserTokenDto: VerifyUserTokenDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    await this.authService.validateSsoEnforcementByToken(
+      workspace,
+      verifyUserTokenDto.token,
+    );
     return this.authService.verifyUserToken(verifyUserTokenDto, workspace.id);
   }
 
@@ -226,12 +239,7 @@ export class AuthController {
   }
 
   setAuthCookie(res: FastifyReply, token: string) {
-    res.setCookie('authToken', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      expires: this.environmentService.getCookieExpiresIn(),
-      secure: this.environmentService.isHttps(),
-    });
+    // Gevekom B11: cookie options live in auth.util (shared with SSO login)
+    setAuthCookie(res, token, this.environmentService);
   }
 }

@@ -45,7 +45,7 @@ const PasswordReset = lazyWithPrefetch(() => import("./pages/auth/password-reset
 const Billing = lazyWithPrefetch(() => import("@/ee/billing/pages/billing.tsx"));
 const CloudLogin = lazyWithPrefetch(() => import("@/ee/pages/cloud-login.tsx"));
 const CreateWorkspace = lazyWithPrefetch(() => import("@/ee/pages/create-workspace.tsx"));
-const Security = lazyWithPrefetch(() => import("@/ee/security/pages/security.tsx"));
+const Security = lazyWithPrefetch(() => import("@/pages/settings/workspace/security-sso.tsx"));
 const License = lazyWithPrefetch(() => import("@/ee/licence/pages/license.tsx"));
 const SharedPage = lazyWithPrefetch(() => import("@/pages/share/shared-page.tsx"));
 const PdfRenderPage = lazyWithPrefetch(() => import("@/ee/pdf-export/pdf-render-page.tsx"));
@@ -109,7 +109,7 @@ const FavoritesPage = lazyWithPrefetch(() => import("@/pages/favorites/favorites
 const UserProfilePage = lazyWithPrefetch(() => import("@/pages/user/user-profile-page"));
 const AiChat = lazyWithPrefetch(() => import("@/ee/ai-chat/pages/ai-chat.tsx"));
 const VerifyEmail = lazyWithPrefetch(() => import("@/ee/pages/verify-email.tsx"));
-const SsoError = lazyWithPrefetch(() => import("@/ee/pages/sso-error.tsx"));
+const SsoError = lazyWithPrefetch(() => import("@/pages/auth/sso-error.tsx"));
 const LabelPage = lazyWithPrefetch(() => import("@/pages/label/label-page"));
 const OAuthConsent = lazyWithPrefetch(() => import("@/ee/oauth/pages/oauth-consent.tsx"));
 const Integrations = lazyWithPrefetch(

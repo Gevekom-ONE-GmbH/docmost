@@ -9,6 +9,7 @@ import {
 } from "@mantine/core";
 import {
   useGroupMembersQuery,
+  useGroupQuery,
   useRemoveGroupMemberMutation,
 } from "@/features/group/queries/group-query";
 import { Link, useParams } from "react-router-dom";
@@ -35,6 +36,7 @@ export default function GroupMembersList() {
     cursor,
     query: search,
   });
+  const { data: group } = useGroupQuery(groupId);
   const removeGroupMember = useRemoveGroupMemberMutation();
   const { isAdmin } = useUserRole();
 
@@ -120,7 +122,7 @@ export default function GroupMembersList() {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    {isAdmin && (
+                    {isAdmin && !group?.isExternal && (
                       <Menu
                         shadow="xl"
                         position="bottom-end"
