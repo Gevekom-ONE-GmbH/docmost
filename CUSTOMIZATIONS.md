@@ -81,7 +81,7 @@ neue Lizenz-Gates.
 |---|---------|---------|
 | A1 | **Export `nozip`-Flag** — liefert Seitenbaum als JSON statt ZIP | `apps/server/src/integrations/export/export.controller.ts`, `export.service.ts` (Zweig `type: 'json'` + `buildTreeWithMetadata`) |
 | A2 | **Share-Button aus Seiten-Kopfzeile entfernt** | `apps/client/src/features/page/components/header/page-header-menu.tsx` (Entfernung von `PageShareModal` + Import aus `@/ee/page-permission`) |
-| A3 | **`authToken` automatisch aus Browser-URL entfernen** (für HAProxy-SSO-Deeplinks, nur Gevekom-Workspace relevant) | `apps/client/src/App.tsx` (`useEffect` in der lazy-geladenen `App`, entfernt `?authToken=` aus search/hash, Hash bleibt erhalten) |
+| A3 | ~~**`authToken` automatisch aus Browser-URL entfernen**~~ — **entfernt 21.12.2026**: Der HAProxy-Weg (`docmost-login.html` → `?authToken=`) ist abgeschaltet, die Anmeldung läuft über OIDC (B11/B12). `App.tsx` entspricht hier wieder Upstream. | ~~`apps/client/src/App.tsx`~~ |
 | A4 | ~~**Deep-Link-Erhalt bei Login-Redirect** (search + hash)~~ — seit v0.97.0 nativ in Upstream, kein Touch-Point mehr | ~~`apps/client/src/lib/api-client.ts`~~ |
 | A5 | **Dockerfile Build-Heap** `NODE_OPTIONS=--max-old-space-size=8192` in der builder-Stage | `Dockerfile` |
 | A6 | **docker-compose**: eigenes Image `docmost-gevekom:0.98.1`, Postgres auf `17-alpine` gepinnt; DB-Volume auf `/var/lib/postgresql/data` (Upstreams `/var/lib/postgresql` ist das PG-18-Layout und landete bei PG 17 in einem anonymen Volume) | `docker-compose.yml` |
@@ -372,7 +372,7 @@ Admins und Audit-Logs sind über `workspace_id` getrennt (Schema/`JwtStrategy` d
 - `DEFAULT_WORKSPACE_HOST=docmost.gevekom.one` (einmaliger Backfill des Bestands-Workspace; im **selben** Rollout wie `MULTI_WORKSPACE=true` setzen, sonst ist Gevekom bis zum Backfill 404)
 - `APP_URL` bleibt (Protokoll + Fallback); `COLLAB_URL` leer lassen
 
-**Betrieb:** HAProxy/Swarm muss beide Hosts mit erhaltenem `Host` (oder vom Proxy gesetztem/überschriebenem `X-Forwarded-Host`) auf denselben Service leiten; TLS für beide Hosts; alle Replicas mit identischer Env. Das **Setup für einen neuen Host sofort nach Freischaltung** durchführen — der erste Besucher wird Owner (alternativ Host erst nach dem Setup im HAProxy freigeben). Der HAProxy-SSO-Flow (A3/A4) gilt nur für `docmost.gevekom.one`. `MAIL_FROM_*` ist global, für beide Workspaces gilt derselbe Absender. Integrationen (v0.97.0): bei den OAuth-Apps der Provider genügt **eine** Redirect-URI auf `APP_URL` (`<APP_URL>/api/integrations/oauth/<type>/callback`), auch für svntn.
+**Betrieb:** HAProxy/Swarm muss beide Hosts mit erhaltenem `Host` (oder vom Proxy gesetztem/überschriebenem `X-Forwarded-Host`) auf denselben Service leiten; TLS für beide Hosts; alle Replicas mit identischer Env. Das **Setup für einen neuen Host sofort nach Freischaltung** durchführen — der erste Besucher wird Owner (alternativ Host erst nach dem Setup im HAProxy freigeben). `MAIL_FROM_*` ist global, für beide Workspaces gilt derselbe Absender. Integrationen (v0.97.0): bei den OAuth-Apps der Provider genügt **eine** Redirect-URI auf `APP_URL` (`<APP_URL>/api/integrations/oauth/<type>/callback`), auch für svntn.
 
 ### B10) Jira-Integration (Jira Cloud, Link-Vorschauen)
 
@@ -489,7 +489,7 @@ Persönliche Konten statt Dienstkonten je Bereich. Vertrag:
 
 **Betrieb:**
 - Liegt der Anmeldedienst aus Sicht der Container in einem privaten Netz, muss es in `ALLOWED_PRIVATE_NETWORKS` stehen (SSRF-Schutz).
-- Die HAProxy-Weiche (A3) muss `/api/sso/oidc/*` unverändert durchlassen.
+- Der HAProxy muss `/api/sso/oidc/*` unverändert durchlassen. Die alte Weiche (Umleitung auf `docmost-login.html`, `?authToken=` → Cookie) ist seit 21.12.2026 entfernt.
 - Der Abgleich läuft nur beim Login. `JWT_TOKEN_EXPIRES_IN` bestimmt deshalb, wie lange entzogene Leserechte nachwirken.
 
 ### B12) Direkt-Anmeldung auf Rechnern mit gevekom-Daemon (seit 12/2026)
@@ -517,7 +517,7 @@ Läuft auf dem Rechner der lokale gevekom-Daemon, startet die Login-Seite sofort
 
 **Lokal testen:** Der echte Daemon schickt keine CORS-Header an `http://localhost:3950`. Die Erkennung lässt sich lokal nur mit einem nachgestellten Daemon prüfen (Playwright-`route` auf `http://127.0.0.1:8080/**`).
 
-**Nach dem Ausrollen (Altweg abbauen):** HAProxy-Weiche für `/s/…` ohne Cookie entfernen, `docmost-login.html` und den AP-Endpunkt `docmost/spaces` abschalten, Klartext-Passwörter der Dienstkonten löschen, danach A3 streichen.
+**Altweg abgebaut (21.12.2026):** HAProxy-Weiche entfernt (het-pfSense, Frontend `webservers`), `docmost-login.html` leitet nur noch weiter, AP-Endpunkt `docmost/spaces` liefert 410 und ist nicht mehr öffentlich, A3 gestrichen. Offen: Klartext-Passwörter der Dienstkonten.
 
 ## Hinweise zur Backend-API (native Docmost-Features)
 
