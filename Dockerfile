@@ -61,6 +61,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
 
 COPY --from=installer --chown=node:node /app /app
 
+# VAR_FILE=/run/secrets/... -> VAR (Swarm secrets)
+COPY --chmod=755 docker/env-from-files.sh /usr/local/bin/env-from-files.sh
+
 WORKDIR /app/apps/server
 
 ENV NODE_ENV=production
@@ -72,4 +75,5 @@ VOLUME ["/app/data/storage"]
 
 EXPOSE 3000
 
+ENTRYPOINT ["/usr/local/bin/env-from-files.sh"]
 CMD ["node", "dist/main"]
