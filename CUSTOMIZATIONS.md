@@ -492,6 +492,33 @@ Persönliche Konten statt Dienstkonten je Bereich. Vertrag:
 - Die HAProxy-Weiche (A3) muss `/api/sso/oidc/*` unverändert durchlassen.
 - Der Abgleich läuft nur beim Login. `JWT_TOKEN_EXPIRES_IN` bestimmt deshalb, wie lange entzogene Leserechte nachwirken.
 
+### B12) Direkt-Anmeldung auf Rechnern mit gevekom-Daemon (seit 12/2026)
+
+Läuft auf dem Rechner der lokale gevekom-Daemon, startet die Login-Seite sofort den OIDC-Login (B11) und zeigt kein Passwortformular. Andere Rechner (z. B. Auftraggeber ohne gevekom-Konto) behalten die normale Login-Seite mit Passwort. `enforceSso` bleibt dafür aus. Löst den alten HAProxy-Weg ab (`docmost-login.html` im Anmeldedienst, `?authToken=`, A3).
+
+**Schalter:** je Provider „Auf Rechnern mit gevekom-Daemon direkt anmelden“ (`daemonAutoLogin`), gespeichert in `auth_providers.settings` (jsonb, keine Migration). Andere Schlüssel in `settings` bleiben beim Speichern erhalten. Änderungen stehen im Audit-Log.
+
+**Erkennung (Client):** `GET http://127.0.0.1:8080/services/info/version`, ohne Cookies, Zeitlimit 1,5 s. Daemon = Status 200 **und** eine Versionsnummer als Antwort (ein anderer Dienst auf 8080, z. B. nginx, zählt nicht). Der Endpunkt liefert keine Personendaten und keinen Code; der Daemon schickt CORS an `https://*.gevekom.one` (Linux und Windows). Chrome braucht die LNA-Richtlinie für docmost.gevekom.one (gevekomOS: `gvk-lna.json`, Windows: Google Admin).
+
+**Ablauf auf der Login-Seite (`useDaemonAutoLogin`):**
+- Kein Provider mit Schalter oder kein Daemon → normale Seite.
+- Daemon, niemand angemeldet → `window.location.replace(/api/sso/oidc/<id>/login?redirect=…)`, Deeplink bleibt.
+- Kein Auto-Start nach dem Abmelden (`?logout=1`) und nicht erneut innerhalb von 2 min im selben Tab (`sessionStorage gvk.daemonAutoLogin.startedAt`) → dann nur die Provider-Knöpfe, ohne Passwortformular und ohne Owner-Link.
+- Angemeldete Besucher leitet weiter `useRedirectIfAuthenticated` in die App.
+- Erzwingen gilt nur im Browser. Serverseitig bleibt der Passwort-Login erlaubt (Auftraggeber).
+
+**Server — Touch-Points:**
+- `core/sso/dto/sso-provider.dto.ts`, `repos/sso-provider.repo.ts` (`readDaemonAutoLogin`, jsonb-Merge), `services/sso-provider.service.ts` (Antwort, Audit).
+- `core/workspace/services/workspace.service.ts` `getWorkspacePublicData`: Provider-Liste zusätzlich mit `daemonAutoLogin` (nur dieser Wert aus `settings`).
+
+**Client — neue Dateien:** `features/sso/utils/daemon-login.ts` (+ Test), `features/sso/hooks/use-daemon-auto-login.ts`.
+
+**Client — Touch-Points:** `features/auth/components/login-form.tsx` (Zustände checking/redirecting/daemon), `features/sso/components/sso-provider-modal.tsx` (Schalter), `sso-provider-list.tsx` (Marke), `features/sso/types/sso.types.ts`, Locales `de-DE`/`en-US` (Schlüssel angehängt).
+
+**Lokal testen:** Der echte Daemon schickt keine CORS-Header an `http://localhost:3950`. Die Erkennung lässt sich lokal nur mit einem nachgestellten Daemon prüfen (Playwright-`route` auf `http://127.0.0.1:8080/**`).
+
+**Nach dem Ausrollen (Altweg abbauen):** HAProxy-Weiche für `/s/…` ohne Cookie entfernen, `docmost-login.html` und den AP-Endpunkt `docmost/spaces` abschalten, Klartext-Passwörter der Dienstkonten löschen, danach A3 streichen.
+
 ## Hinweise zur Backend-API (native Docmost-Features)
 
 Kein Fork-Code, aber für die Backend-Integration relevant:

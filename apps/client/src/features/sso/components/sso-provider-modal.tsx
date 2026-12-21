@@ -53,6 +53,7 @@ export default function SsoProviderModal({
       isEnabled: false,
       allowSignup: false,
       groupSync: false,
+      daemonAutoLogin: false,
     },
     validate: {
       name: (v) => (v.trim() ? null : t("Name is required")),
@@ -85,6 +86,7 @@ export default function SsoProviderModal({
       isEnabled: provider?.isEnabled ?? false,
       allowSignup: provider?.allowSignup ?? false,
       groupSync: provider?.groupSync ?? false,
+      daemonAutoLogin: provider?.daemonAutoLogin ?? false,
     });
     form.resetDirty();
     form.clearErrors();
@@ -105,6 +107,7 @@ export default function SsoProviderModal({
       isEnabled: values.isEnabled,
       allowSignup: values.allowSignup,
       groupSync: values.groupSync,
+      daemonAutoLogin: values.daemonAutoLogin,
       // An empty secret field means "unchanged" and is simply omitted.
       ...(values.oidcClientSecret
         ? { oidcClientSecret: values.oidcClientSecret }
@@ -222,6 +225,13 @@ export default function SsoProviderModal({
               "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.",
             )}
             {...form.getInputProps("groupSync", { type: "checkbox" })}
+          />
+          <Switch
+            label={t("Sign in directly on computers with the gevekom daemon")}
+            description={t(
+              "If the gevekom local daemon runs on the computer, the login page starts this provider right away and shows no password form. Other computers keep the normal login page.",
+            )}
+            {...form.getInputProps("daemonAutoLogin", { type: "checkbox" })}
           />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>

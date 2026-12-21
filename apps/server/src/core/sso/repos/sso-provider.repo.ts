@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { dbOrTx } from '@docmost/db/utils';
 import { AuthProvider } from '@docmost/db/types/entity.types';
@@ -13,6 +14,8 @@ export type SsoProviderInsert = {
   isEnabled: boolean;
   allowSignup: boolean;
   groupSync: boolean;
+  /** B12, kept in the provider's settings jsonb. */
+  daemonAutoLogin: boolean;
   creatorId: string;
   workspaceId: string;
 };
@@ -28,7 +31,18 @@ export type SsoProviderUpdate = Partial<
     | 'allowSignup'
     | 'groupSync'
   >
->;
+> & {
+  /** B12: merged into the provider's settings jsonb, other keys stay. */
+  daemonAutoLogin?: boolean;
+};
+
+/** B12: the daemon auto-login flag from the provider's settings jsonb. */
+export function readDaemonAutoLogin(
+  provider: Pick<AuthProvider, 'settings'> | undefined | null,
+): boolean {
+  const settings = provider?.settings as Record<string, unknown> | null;
+  return settings?.daemonAutoLogin === true;
+}
 
 /** OIDC rows of the core auth_providers table (other types are ignored). */
 @Injectable()
@@ -62,9 +76,14 @@ export class SsoProviderRepo {
   }
 
   async insert(values: SsoProviderInsert): Promise<AuthProvider> {
+    const { daemonAutoLogin, ...columns } = values;
     return this.db
       .insertInto('authProviders')
-      .values({ ...values, type: OIDC_PROVIDER_TYPE })
+      .values({
+        ...columns,
+        settings: sql`jsonb_build_object('daemonAutoLogin', ${daemonAutoLogin}::boolean)`,
+        type: OIDC_PROVIDER_TYPE,
+      })
       .returningAll()
       .executeTakeFirst();
   }
@@ -74,9 +93,18 @@ export class SsoProviderRepo {
     workspaceId: string,
     values: SsoProviderUpdate,
   ): Promise<AuthProvider | undefined> {
+    const { daemonAutoLogin, ...columns } = values;
     return this.db
       .updateTable('authProviders')
-      .set({ ...values, updatedAt: new Date() })
+      .set({
+        ...columns,
+        ...(daemonAutoLogin !== undefined
+          ? {
+              settings: sql`COALESCE(settings, '{}'::jsonb) || jsonb_build_object('daemonAutoLogin', ${daemonAutoLogin}::boolean)`,
+            }
+          : {}),
+        updatedAt: new Date(),
+      })
       .where('id', '=', providerId)
       .where('workspaceId', '=', workspaceId)
       .where('type', '=', OIDC_PROVIDER_TYPE)

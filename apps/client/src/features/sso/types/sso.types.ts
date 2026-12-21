@@ -7,6 +7,8 @@ export interface IPublicAuthProvider {
   id: string;
   name: string;
   type: SsoProviderType | string;
+  /** gevekom B12: start this provider right away on daemon computers. */
+  daemonAutoLogin?: boolean;
 }
 
 /** Provider as returned by the admin API. The client secret is never returned. */
@@ -20,6 +22,7 @@ export interface ISsoProvider {
   isEnabled: boolean;
   allowSignup: boolean;
   groupSync: boolean;
+  daemonAutoLogin: boolean;
   callbackUrl: string;
   createdAt: string;
   updatedAt: string;
@@ -33,6 +36,7 @@ export interface ICreateSsoProvider {
   isEnabled?: boolean;
   allowSignup?: boolean;
   groupSync?: boolean;
+  daemonAutoLogin?: boolean;
 }
 
 export interface IUpdateSsoProvider {
@@ -45,4 +49,5 @@ export interface IUpdateSsoProvider {
   isEnabled?: boolean;
   allowSignup?: boolean;
   groupSync?: boolean;
+  daemonAutoLogin?: boolean;
 }

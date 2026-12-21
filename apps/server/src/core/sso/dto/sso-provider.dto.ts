@@ -49,6 +49,14 @@ export class CreateSsoProviderDto {
   @IsOptional()
   @IsBoolean()
   groupSync?: boolean;
+
+  /**
+   * B12: on computers with the gevekom local daemon the login page starts this
+   * provider right away and shows no password form.
+   */
+  @IsOptional()
+  @IsBoolean()
+  daemonAutoLogin?: boolean;
 }
 
 export class SsoProviderIdDto {
@@ -94,6 +102,14 @@ export class UpdateSsoProviderDto extends SsoProviderIdDto {
   @IsOptional()
   @IsBoolean()
   groupSync?: boolean;
+
+  /**
+   * B12: on computers with the gevekom local daemon the login page starts this
+   * provider right away and shows no password form.
+   */
+  @IsOptional()
+  @IsBoolean()
+  daemonAutoLogin?: boolean;
 }
 
 /** Shape returned to clients. The client secret is never returned. */
@@ -107,6 +123,7 @@ export type SsoProviderResponse = {
   isEnabled: boolean;
   allowSignup: boolean;
   groupSync: boolean;
+  daemonAutoLogin: boolean;
   callbackUrl: string;
   createdAt: Date;
   updatedAt: Date;

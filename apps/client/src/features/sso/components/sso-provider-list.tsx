@@ -88,6 +88,11 @@ export default function SsoProviderList() {
                       <Badge variant="light" color="blue">
                         {t("Group sync")}
                       </Badge>
+                    )}{" "}
+                    {p.daemonAutoLogin && (
+                      <Badge variant="light" color="violet">
+                        {t("Daemon auto-login")}
+                      </Badge>
                     )}
                   </Table.Td>
                   <Table.Td>

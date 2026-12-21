@@ -2765,5 +2765,10 @@
   "No Docmost space has been shared with you yet. Access is granted through a project in the portal.": "Für dich ist noch kein Docmost-Bereich freigegeben. Der Zugang entsteht über ein Projekt im Portal.",
   "Sync space access from the portal": "Bereichszugriff aus dem Portal abgleichen",
   "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.": "Legt beim Login Lesegruppen je Docmost-Bereich an und gleicht die Mitgliedschaft mit den Projekten aus dem Portal ab (Claim docmost_spaces). Für wiki.svntn.ai aus lassen.",
-  "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.": "Die Rücksprung-Adresse für den Anmeldedienst erscheint nach dem Speichern. Erst danach Client-ID und Secret eintragen und aktivieren."
+  "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.": "Die Rücksprung-Adresse für den Anmeldedienst erscheint nach dem Speichern. Erst danach Client-ID und Secret eintragen und aktivieren.",
+  "Sign in directly on computers with the gevekom daemon": "Auf Rechnern mit gevekom-Daemon direkt anmelden",
+  "If the gevekom local daemon runs on the computer, the login page starts this provider right away and shows no password form. Other computers keep the normal login page.": "Läuft auf dem Rechner der lokale gevekom-Daemon, startet die Login-Seite sofort diesen Anbieter und zeigt kein Passwortformular. Andere Rechner behalten die normale Login-Seite.",
+  "Signing in with {{name}} …": "Anmeldung mit {{name}} …",
+  "On this computer you sign in with your gevekom account.": "An diesem Rechner meldest du dich mit deinem gevekom-Konto an.",
+  "Daemon auto-login": "Daemon: direkt anmelden"
 }

@@ -11,6 +11,9 @@ import {
   Box,
   Anchor,
   Group,
+  Loader,
+  Stack,
+  Text,
 } from "@mantine/core";
 import classes from "./auth.module.css";
 import { useRedirectIfAuthenticated } from "@/features/auth/hooks/use-redirect-if-authenticated.ts";
@@ -22,6 +25,7 @@ import { useWorkspacePublicDataQuery } from "@/features/workspace/queries/worksp
 import { Error404 } from "@/components/ui/error-404.tsx";
 import React, { useState } from "react";
 import { AuthLayout } from "./auth-layout.tsx";
+import { useDaemonAutoLogin } from "@/features/sso/hooks/use-daemon-auto-login.ts";
 
 const formSchema = z.object({
   email: z
@@ -43,6 +47,11 @@ export function LoginForm() {
     isError,
     error,
   } = useWorkspacePublicDataQuery();
+  // gevekom B12: on daemon computers the provider starts right away.
+  const { state: daemonState, provider: daemonProvider } = useDaemonAutoLogin(
+    data?.authProviders,
+    !isDataLoading,
+  );
 
   const form = useForm<FormValues>({
     validate: zod4Resolver(formSchema),
@@ -69,6 +78,49 @@ export function LoginForm() {
 
   if (isError && error?.["response"]?.status === 404) {
     return <Error404 />;
+  }
+
+  if (daemonState === "checking") {
+    return null;
+  }
+
+  if (daemonState === "redirecting") {
+    return (
+      <AuthLayout>
+        <Container size={420} className={classes.container}>
+          <Box p="xl" className={classes.containerBox}>
+            <Stack align="center" gap="md">
+              <Loader size="sm" />
+              <Text size="sm" c="dimmed" role="status">
+                {t("Signing in with {{name}} …", {
+                  name: daemonProvider?.name,
+                })}
+              </Text>
+            </Stack>
+          </Box>
+        </Container>
+      </AuthLayout>
+    );
+  }
+
+  // Daemon computer without an automatic start (after logout or a failed
+  // attempt): the provider only, never the password form.
+  if (daemonState === "daemon") {
+    return (
+      <AuthLayout>
+        <Container size={420} className={classes.container}>
+          <Box p="xl" className={classes.containerBox}>
+            <Title order={1} size="h2" ta="center" fw={500} mb="md">
+              {t("Login")}
+            </Title>
+            <Text size="sm" c="dimmed" ta="center" mb="md">
+              {t("On this computer you sign in with your gevekom account.")}
+            </Text>
+            <SsoLogin showDivider={false} />
+          </Box>
+        </Container>
+      </AuthLayout>
+    );
   }
 
   return (

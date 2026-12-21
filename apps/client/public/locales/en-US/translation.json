@@ -2675,5 +2675,10 @@
   "No Docmost space has been shared with you yet. Access is granted through a project in the portal.": "No Docmost space has been shared with you yet. Access is granted through a project in the portal.",
   "Sync space access from the portal": "Sync space access from the portal",
   "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.": "Creates read groups per Docmost space at sign-in and syncs membership with the projects from the portal (claim docmost_spaces). Keep off for wiki.svntn.ai.",
-  "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.": "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider."
+  "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.": "The callback URL for the identity provider appears after saving. Only then enter client ID and secret and enable the provider.",
+  "Sign in directly on computers with the gevekom daemon": "Sign in directly on computers with the gevekom daemon",
+  "If the gevekom local daemon runs on the computer, the login page starts this provider right away and shows no password form. Other computers keep the normal login page.": "If the gevekom local daemon runs on the computer, the login page starts this provider right away and shows no password form. Other computers keep the normal login page.",
+  "Signing in with {{name}} …": "Signing in with {{name}} …",
+  "On this computer you sign in with your gevekom account.": "On this computer you sign in with your gevekom account.",
+  "Daemon auto-login": "Daemon auto-login"
 }

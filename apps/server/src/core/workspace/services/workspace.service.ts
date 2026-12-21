@@ -18,6 +18,7 @@ import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { executeTx } from '@docmost/db/utils';
 import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
 import { Feature } from '../../../common/features';
 import { User } from '@docmost/db/types/entity.types';
 import { GroupUserRepo } from '@docmost/db/repos/group/group-user.repo';
@@ -130,6 +131,12 @@ export class WorkspaceService {
               'authProviders.name',
               'authProviders.type',
             ])
+            // gevekom B12: only this one flag of the settings is public.
+            .select(
+              sql<boolean>`COALESCE((auth_providers.settings->>'daemonAutoLogin')::boolean, false)`.as(
+                'daemonAutoLogin',
+              ),
+            )
             .where('authProviders.isEnabled', '=', true)
             .where('workspaceId', '=', workspaceId),
         ).as('authProviders'),

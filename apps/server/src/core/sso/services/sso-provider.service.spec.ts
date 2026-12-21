@@ -80,6 +80,7 @@ describe('SsoProviderService', () => {
       isEnabled: true,
       allowSignup: false,
       groupSync: false,
+      daemonAutoLogin: false,
       callbackUrl: `https://wiki.example.com/api/sso/oidc/${PROVIDER_ID}/callback`,
       createdAt: created,
       updatedAt: created,
@@ -175,6 +176,34 @@ describe('SsoProviderService', () => {
       );
       expect(repo.insert.mock.calls[0][0].groupSync).toBe(true);
       expect(dto.groupSync).toBe(true);
+    });
+
+    it('stores the daemon auto-login flag (B12), off by default', async () => {
+      await service.create(
+        { name: 'X', oidcIssuer: 'https://auth.example.com', oidcClientId: 'c' },
+        user,
+        workspace,
+      );
+      expect(repo.insert.mock.calls[0][0].daemonAutoLogin).toBe(false);
+
+      repo.insert.mockImplementationOnce(async (v) =>
+        row({ ...v, settings: { daemonAutoLogin: v.daemonAutoLogin } }),
+      );
+      const dto = await service.create(
+        {
+          name: 'X',
+          oidcIssuer: 'https://auth.example.com',
+          oidcClientId: 'c',
+          daemonAutoLogin: true,
+        },
+        user,
+        workspace,
+      );
+      expect(repo.insert.mock.calls[1][0].daemonAutoLogin).toBe(true);
+      expect(dto.daemonAutoLogin).toBe(true);
+      expect(audit.log.mock.calls[1][0].changes.after.daemonAutoLogin).toBe(
+        true,
+      );
     });
 
     it('refuses enabling without a secret', async () => {
@@ -338,6 +367,38 @@ describe('SsoProviderService', () => {
         before: { groupSync: false },
         after: { groupSync: true },
       });
+    });
+
+    it('switches daemon auto-login (B12) and audits it', async () => {
+      repo.update.mockImplementationOnce(async (_id, _ws, v) =>
+        row({ settings: { daemonAutoLogin: v.daemonAutoLogin } }),
+      );
+      const dto = await service.update(
+        { providerId: PROVIDER_ID, daemonAutoLogin: true },
+        workspace,
+      );
+      expect(repo.update.mock.calls[0][2]).toEqual({ daemonAutoLogin: true });
+      expect(dto.daemonAutoLogin).toBe(true);
+      expect(audit.log.mock.calls[0][0].changes).toEqual({
+        before: { daemonAutoLogin: false },
+        after: { daemonAutoLogin: true },
+      });
+    });
+
+    it('leaves daemon auto-login alone when the update omits it', async () => {
+      repo.findOidcById.mockResolvedValueOnce(
+        row({ settings: { daemonAutoLogin: true } }),
+      );
+      repo.update.mockImplementationOnce(async (_id, _ws, v) =>
+        row({ ...v, settings: { daemonAutoLogin: true } }),
+      );
+      const dto = await service.update(
+        { providerId: PROVIDER_ID, name: 'Neu' },
+        workspace,
+      );
+      expect(repo.update.mock.calls[0][2]).toEqual({ name: 'Neu' });
+      expect(dto.daemonAutoLogin).toBe(true);
+      expect(audit.log.mock.calls[0][0].changes.after).toEqual({ name: 'Neu' });
     });
 
     it('does not audit a no-op update', async () => {

@@ -13,7 +13,11 @@ import {
   IAuditService,
 } from '../../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../../common/events/audit-events';
-import { SsoProviderRepo, SsoProviderUpdate } from '../repos/sso-provider.repo';
+import {
+  readDaemonAutoLogin,
+  SsoProviderRepo,
+  SsoProviderUpdate,
+} from '../repos/sso-provider.repo';
 import {
   CreateSsoProviderDto,
   SsoProviderResponse,
@@ -95,6 +99,7 @@ export class SsoProviderService {
       isEnabled: provider.isEnabled,
       allowSignup: provider.allowSignup,
       groupSync: provider.groupSync,
+      daemonAutoLogin: readDaemonAutoLogin(provider),
       callbackUrl: this.getCallbackUrl(workspace, provider.id),
       createdAt: provider.createdAt,
       updatedAt: provider.updatedAt,
@@ -129,6 +134,7 @@ export class SsoProviderService {
       isEnabled,
       allowSignup: dto.allowSignup ?? false,
       groupSync: dto.groupSync ?? false,
+      daemonAutoLogin: dto.daemonAutoLogin ?? false,
       creatorId: user.id,
       workspaceId: workspace.id,
     });
@@ -161,6 +167,9 @@ export class SsoProviderService {
     if (dto.allowSignup !== undefined) values.allowSignup = dto.allowSignup;
     if (dto.isEnabled !== undefined) values.isEnabled = dto.isEnabled;
     if (dto.groupSync !== undefined) values.groupSync = dto.groupSync;
+    if (dto.daemonAutoLogin !== undefined) {
+      values.daemonAutoLogin = dto.daemonAutoLogin;
+    }
 
     const secretChanged = !!dto.oidcClientSecret;
     if (secretChanged) {
@@ -193,6 +202,10 @@ export class SsoProviderService {
         before[field] = existing[field];
         after[field] = updated[field];
       }
+    }
+    if (readDaemonAutoLogin(existing) !== readDaemonAutoLogin(updated)) {
+      before.daemonAutoLogin = readDaemonAutoLogin(existing);
+      after.daemonAutoLogin = readDaemonAutoLogin(updated);
     }
     if (Object.keys(after).length > 0 || secretChanged) {
       this.auditService.log({
@@ -274,6 +287,7 @@ export class SsoProviderService {
       isEnabled: provider.isEnabled,
       allowSignup: provider.allowSignup,
       groupSync: provider.groupSync,
+      daemonAutoLogin: readDaemonAutoLogin(provider),
     };
   }
 }
